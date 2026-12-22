@@ -14,6 +14,7 @@ import {
 } from "./components/Explore.jsx";
 import MatchTab, { ArchiveMatch } from "./components/MatchTab.jsx";
 import { byId } from "./data/archive.js";
+import { Trophy } from "lucide-react";
 
 function route() {
   try {
@@ -23,7 +24,7 @@ function route() {
   }
 }
 
-function Content({ path: [page, id, tab] }) {
+function Content({ path: [page, id, tab], onTabClick }) {
   const game = byId[id];
   switch (page) {
     case "scores":
@@ -39,7 +40,7 @@ function Content({ path: [page, id, tab] }) {
     case "teams":
       return <Teams code={id} player={tab} />;
     case "match":
-      if (id === "demo") return <MatchTab tab={tab} />;
+      if (id === "demo") return <MatchTab tab={tab} onTabClick={onTabClick} />;
       if (game?.start) return <Fixture game={game} />;
       if (game?.innings)
         return (
@@ -53,7 +54,29 @@ function Content({ path: [page, id, tab] }) {
 
 export default function App() {
   const stadium = useStadium();
+  const [theme, setTheme] = useState(
+    document.documentElement.dataset.theme || "dark",
+  );
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    document.querySelector('meta[name="theme-color"]').content =
+      next === "light" ? "#006b57" : "#0b171e";
+    try {
+      localStorage.setItem("krikbuzz_theme", next);
+    } catch {}
+    setTheme(next);
+  }
+  const reward = stadium.reward;
   const [path, setPath] = useState(route);
+  // Render a selected tab in the click event, before the async hashchange.
+  function onTabClick(event) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    event.preventDefault();
+    location.hash = event.currentTarget.hash;
+    setPath(route());
+  }
   const [saved, setSaved] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("krikbuzz_saved")) || [];
@@ -88,14 +111,48 @@ export default function App() {
   return (
     <Stadium.Provider value={stadium}>
       <Library.Provider value={{ saved, toggle }}>
-        <Header page={path[0]} />
+        <a
+          className="skip-link"
+          href="#content"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("content").focus();
+          }}
+        >
+          Skip to content
+        </a>
+        <Header page={path[0]} theme={theme} toggleTheme={toggleTheme} />
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="reward-area"
+        >
+          {reward && (
+            <div key={reward._id} className="reward-pop">
+              <Trophy size={22} />
+              <div>
+                <strong>
+                  {reward.pointsAwarded === 10
+                    ? "+10 Exact!"
+                    : reward.pointsAwarded === 3
+                      ? "+3 Close!"
+                      : "No points this over"}
+                </strong>
+                <span>
+                  Innings {reward.innings} · Over {reward.over} settled
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
         {stadium.wicketToast && (
           <button className="toast" onClick={() => stadium.setWicketToast("")}>
             {stadium.wicketToast} ×
           </button>
         )}
-        <main className="container">
-          <Content path={path} />
+        <main id="content" tabIndex={-1} className="container">
+          <Content path={path} onTabClick={onTabClick} />
         </main>
         <footer>
           <div className="container">

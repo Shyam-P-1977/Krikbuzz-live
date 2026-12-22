@@ -41,27 +41,27 @@
 .btn.btn-primary,
 .btn-jump-latest {
   background: var(--accent);
-  color: white;
+  color: var(--accent-ink);
 }
 .btn.btn-primary:hover {
-  background: #006250;
+  background: var(--accent-strong);
 }
 .btn-secondary,
 .chip-btn,
 .cheer-chip {
   color: var(--accent);
-  background: #eff8f5;
-  border: 1px solid #cfe9e2;
+  background: var(--accent-wash);
+  border: 1px solid var(--border);
 }
 .btn-secondary:hover,
 .chip-btn:hover,
 .cheer-chip:hover {
-  background: #dcf1eb;
+  background: var(--accent-hover);
 }
 input,
 select {
   padding: 10px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   min-width: 0;
@@ -139,7 +139,7 @@ input {
 .players a {
   border: 1px solid var(--border);
   border-radius: 20px;
-  background: white;
+  background: var(--surface);
   padding: 8px 15px;
   font-size: 13px;
   font-weight: 550;
@@ -147,7 +147,7 @@ input {
 .filters button[aria-pressed="true"],
 .players .selected {
   background: var(--accent);
-  color: white;
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 .filters button:hover,
@@ -219,8 +219,8 @@ input {
   border-radius: 50%;
 }
 .equation {
-  background: #e5f6f0;
-  color: #006651;
+  background: var(--accent-wash);
+  color: var(--accent);
   font-weight: 630;
   padding: 12px 20px;
 }
@@ -243,27 +243,27 @@ input {
   place-items: center;
   width: 31px;
   height: 31px;
-  background: #edf2f6;
+  background: var(--surface-2);
   border-radius: 50%;
   font-weight: 670;
   font-size: 13px;
   flex: none;
 }
 .ball.out {
-  background: #ffdee1;
-  color: #b81731;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 .ball.four {
-  background: #dceeff;
-  color: #105db6;
+  background: var(--blue-bg);
+  color: var(--blue-accent);
 }
 .ball.six {
-  background: #efddff;
-  color: #8136b4;
+  background: var(--purple-bg);
+  color: var(--purple);
 }
 .ball.extra {
-  background: #fff0cc;
-  color: #834711;
+  background: var(--warn-bg);
+  color: var(--warn-text);
 }
 .score-table {
   width: 100%;
@@ -279,9 +279,9 @@ input {
   text-align: left;
 }
 .score-table th {
-  background: #f1f5f7;
+  background: var(--surface-2);
   font-size: 12px;
-  color: #4e5d70;
+  color: var(--muted);
 }
 .score-table td small {
   display: block;
@@ -328,16 +328,16 @@ input {
   border-bottom: 1px solid #adb6bf;
 }
 .momentum-chart button[aria-pressed="true"] {
-  background: #eef6fa;
+  background: var(--surface-2);
 }
 .momentum-chart i {
-  background: #00866d;
+  background: var(--accent);
   width: 32%;
   max-width: 28px;
   position: relative;
 }
 .momentum-chart i + i {
-  background: #3977cb;
+  background: var(--blue-accent);
 }
 .momentum-chart small {
   position: absolute;
@@ -346,7 +346,7 @@ input {
 .momentum-chart em {
   position: absolute;
   top: -8px;
-  background: #d82243;
+  background: var(--danger-text);
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -363,7 +363,7 @@ input {
   color: var(--accent);
 }
 .over-info:last-child b {
-  color: #3977cb;
+  color: var(--blue-accent);
 }
 .sr-only {
   position: absolute;
@@ -384,7 +384,7 @@ input {
 }
 .chase-bar-track {
   height: 6px;
-  background: #e1e9e9;
+  background: var(--track);
 }
 .chase-bar-fill {
   height: 100%;
@@ -400,8 +400,8 @@ input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 880px) {
-  .side-column.stack {
+@media (max-width: 959px) {
+  .side-column {
     display: none;
   }
 }

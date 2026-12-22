@@ -9,7 +9,23 @@ import {
   timeline,
   title,
 } from "../data/archive.js";
-import { Empty, matchNote, Stadium } from "./Common.jsx";
+import { Empty, Stadium } from "./Common.jsx";
+import {
+  Broadcast,
+  FanPoll,
+  Reactions,
+  ThisOver,
+  RankingCard,
+} from "./Broadcast.jsx";
+import {
+  Radio,
+  Volume2,
+  VolumeX,
+  Crosshair,
+  MessageSquare,
+  Sparkles,
+} from "lucide-react";
+import { navigateTabs } from "../tabs.js";
 import { Back } from "./Explore.jsx";
 import ScoreDetails, { Ball, Scoreboard } from "./ScoreDetails.jsx";
 import PredictTab from "./PredictTab.jsx";
@@ -181,92 +197,13 @@ export function ArchiveMatch({ game, replay }) {
   );
 }
 
-function LiveDetail({ m, s }) {
-  return (
-    <>
-      <Scoreboard
-        scores={[m.innings1, m.innings === 2 ? m.innings2 : null]}
-        active={m.status === "completed" ? null : m.innings}
-        codes={[m.innings1.battingTeamShort, m.innings2.battingTeamShort]}
-        note={matchNote(m)}
-      >
-        <div className="playback">
-          {m.chase && (
-            <p>
-              Target {m.chase.target} · Required rate {m.chase.requiredRunRate}
-            </p>
-          )}
-          {m.currentBatters.map((p) => (
-            <p key={p.name} className="between">
-              <b>
-                {p.name}
-                {p.name === m.strikerName && "*"}
-              </b>
-              {p.runs} ({p.balls})
-            </p>
-          ))}
-          <p className="between">
-            {m.currentBowlerName}
-            <b>
-              {m.currentBowler?.wickets}/{m.currentBowler?.runsConceded} (
-              {m.currentBowler?.overs})
-            </b>
-          </p>
-          <div className="inline-actions">
-            <b>Over {m.currentOver}</b>
-            {m.currentOverBalls.map((b) => (
-              <Ball ball={b} key={b.seq} />
-            ))}
-            <small>seq #{m.latestSeq}</small>
-          </div>
-          {s.ballFlash && <b className="accent">{s.ballFlash.label}</b>}
-        </div>
-      </Scoreboard>
-      <section className="panel detail">
-        <div className="section-head">
-          <h3>Fan reactions</h3>
-          {s.activeBurst && (
-            <span className="reaction-burst-pill">{s.activeBurst.label}</span>
-          )}
-        </div>
-        <div className="inline-actions">
-          {Object.entries({
-            clap: "👏 Shot!",
-            fire: "🔥 Fire!",
-            six: "💥 Six!",
-            wicket: "🎯 Wicket!",
-          }).map(([key, label]) => (
-            <button
-              key={key}
-              className="btn btn-secondary"
-              onClick={() => s.handleSendReaction(key)}
-            >
-              {label} {s.reactions[key]}
-            </button>
-          ))}
-        </div>
-      </section>
-      <ScoreDetails
-        codes={[m.innings1.battingTeamShort, m.innings2.battingTeamShort]}
-        scores={[m.innings1, m.innings === 2 ? m.innings2 : null]}
-        balls={s.balls}
-        active={m.innings}
-        limit={m.maxOvers}
-        oversData={m.overByOver}
-      />
-      {m.innings1Highlights.length > 0 && (
-        <section className="panel detail">
-          <h2>Innings highlights</h2>
-          {[...m.innings1Highlights, ...m.innings2Highlights].map((t, i) => (
-            <p key={i}>{t}</p>
-          ))}
-        </section>
-      )}
-    </>
-  );
-}
-
-export default function MatchTab({ tab }) {
+const sections = [
+  ["Match", Radio],
+  ["Predict", Crosshair],
+  ["Chat", MessageSquare],
+  ["Ask", Sparkles],
+];
+export default function MatchTab({ tab, onTabClick }) {
   const s = useContext(Stadium);
   const m = s.match;
   const active = ["chat", "ask", "predict"].includes(tab) ? tab : "match";
@@ -280,31 +217,68 @@ export default function MatchTab({ tab }) {
         </Empty>
       </div>
     );
+  const predictor = (
+    <PredictTab
+      key={m.currentGameId}
+      match={m}
+      user={s.user}
+      leaderboardData={s.leaderboardData}
+      onPredictionSaved={s.handlePredictionSaved}
+      onOpenAuth={s.setAuthModalMode}
+      compact={active !== "predict"}
+    />
+  );
   return (
-    <div className="stack page">
-      <Back path="scores">Live Scores</Back>
-      <div>
-        <h1 className="match-title">{m.title}</h1>
-        <p className="muted-text">
-          {m.venue} · T5 simulation #{m.gameNumber} ·{" "}
-          <b className={"conn-" + s.wsStatus}>{s.wsStatus}</b>{" "}
-          {s.lastUpdatedText}
-        </p>
+    <div className="page live-page">
+      <div className="stadium-head">
+        <div>
+          <h1 className="match-title">{m.title}</h1>
+          <div className="match-caption">
+            <b className={"conn-" + s.wsStatus}>{s.wsStatus}</b>
+            <span>{m.venue} · T5 simulation</span>
+            <time>{s.lastUpdatedText}</time>
+          </div>
+        </div>
+        <button
+          className="sound-control"
+          aria-label={
+            "Stadium sound " + (s.soundOn ? "On" : "Off") + " and haptics"
+          }
+          aria-pressed={s.soundOn}
+          onClick={s.toggleSound}
+          title="Stadium sound and haptics for sixes and wickets"
+        >
+          {s.soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          <span>Stadium sound</span> {s.soundOn ? "On" : "Off"}
+        </button>
       </div>
-      <div className="view-tabs" role="tablist">
-        {["Match", "Predict", "Chat", "Ask"].map((name) => (
-          <a
-            key={name}
-            role="tab"
-            aria-selected={active === name.toLowerCase()}
-            className={
-              "nav-tab " + (active === name.toLowerCase() ? "selected" : "")
-            }
-            href={"#/match/demo/" + name.toLowerCase()}
-          >
-            {name}
-          </a>
-        ))}
+      {s.soundError && <p role="status">{s.soundError}</p>}
+      <div
+        className="live-tabs"
+        role="tablist"
+        aria-label="Match centre"
+        onKeyDown={navigateTabs}
+      >
+        {sections.map(([name, Icon]) => {
+          const id = name.toLowerCase(),
+            selected = id === active;
+          return (
+            <a
+              key={id}
+              id={"tab-" + id}
+              role="tab"
+              className={"nav-tab" + (selected ? " selected" : "")}
+              href={"#/match/demo/" + id}
+              onClick={onTabClick}
+              aria-controls="stadium-content"
+              tabIndex={selected ? 0 : -1}
+              aria-selected={selected}
+            >
+              <Icon size={18} aria-hidden="true" />
+              {name}
+            </a>
+          );
+        })}
       </div>
       {s.loadError && <p className="alert alert-error">{s.loadError}</p>}
       {s.user?.role === "admin" && (
@@ -322,19 +296,52 @@ export default function MatchTab({ tab }) {
           )}
         </div>
       )}
-      <div className="home-grid">
-        <div className="stack">
-          {active === "match" && <LiveDetail s={s} m={m} />}
-          {active === "predict" && (
-            <PredictTab
-              key={m.currentGameId}
-              match={m}
-              user={s.user}
-              leaderboardData={s.leaderboardData}
-              onPredictionSaved={s.handlePredictionSaved}
-              onOpenAuth={s.setAuthModalMode}
-            />
+      <div
+        className="live-grid"
+        role="tabpanel"
+        id="stadium-content"
+        aria-labelledby={"tab-" + active}
+        tabIndex={0}
+      >
+        <div className="live-main stack">
+          <Broadcast compact={active !== "match"} />
+          {active === "match" && (
+            <>
+              <ThisOver />
+              <Reactions />
+              <a
+                className="mobile-predict btn btn-primary"
+                href="#/match/demo/predict"
+              >
+                <Crosshair size={17} />{" "}
+                {m.predictTarget.locked
+                  ? "View your predictions"
+                  : "Predict over " + m.predictTarget.over}
+              </a>
+              <ScoreDetails
+                codes={[
+                  m.innings1.battingTeamShort,
+                  m.innings2.battingTeamShort,
+                ]}
+                scores={[m.innings1, m.innings === 2 ? m.innings2 : null]}
+                balls={s.balls}
+                active={m.innings}
+                limit={m.maxOvers}
+                oversData={m.overByOver}
+              />
+              {m.innings1Highlights.length > 0 && (
+                <section className="panel detail">
+                  <h2>Innings highlights</h2>
+                  {[...m.innings1Highlights, ...m.innings2Highlights].map(
+                    (t, i) => (
+                      <p key={i}>{t}</p>
+                    ),
+                  )}
+                </section>
+              )}
+            </>
           )}
+          {active === "predict" && predictor}
           {active === "chat" && (
             <ChatTab
               matchId="demo"
@@ -346,31 +353,22 @@ export default function MatchTab({ tab }) {
               onOpenAuth={s.setAuthModalMode}
             />
           )}
-          {active === "ask" && <AskTab matchId="demo" />}
+          {active === "ask" && (
+            <AskTab
+              matchId="demo"
+              gameId={m.currentGameId}
+              balls={s.balls}
+              maxOvers={m.maxOvers}
+            />
+          )}
         </div>
-        <aside className="side-column stack">
-          <section className="panel detail">
-            <h2>
-              {m.currentScore.battingTeamShort} {m.currentScore.totalRuns}/
-              {m.currentScore.wickets} ({m.currentScore.overs})
-            </h2>
-            <p>{matchNote(m)}</p>
-            <a className="btn btn-primary" href="#/match/demo/predict">
-              Predict the next over
-            </a>
-          </section>
-          <section className="panel detail">
-            <h2>Top predictors</h2>
-            {s.leaderboardData.leaderboard.slice(0, 5).map((e) => (
-              <p key={e.userId} className="between">
-                {e.rank}. {e.userName}
-                <b>{e.points} pts</b>
-              </p>
-            ))}
-            {!s.leaderboardData.leaderboard.length && (
-              <p>Make the first prediction to get on the board.</p>
-            )}
-          </section>
+        <aside className="fan-rail stack">
+          {active !== "predict" && (
+            <div className="side-column">{predictor}</div>
+          )}
+          <FanPoll key={m.currentGameId} />
+          {active === "predict" ? <ThisOver /> : <RankingCard />}
+          {active !== "match" && active !== "chat" && <Reactions />}
         </aside>
       </div>
     </div>

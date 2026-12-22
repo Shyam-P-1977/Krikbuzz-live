@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   buildWebSocketUrl,
   fetchChatMessages,
   fetchCurrentUser,
-  fetchLeaderboard,
   fetchMatches,
   fetchReactions,
   sendReaction,
   simulateMatchControl,
   TOKEN_STORAGE_KEY,
 } from "./api.js";
+
+import useFans from "./useFans.js";
+import useEffects from "./useEffects.js";
+import { celebration } from "./liveStats.js";
 
 const SNAPSHOT_STORAGE_KEY = "krikbuzz_last_snapshot";
 const MATCH_ID = "demo";
@@ -40,12 +43,10 @@ export default function useStadium() {
   const [user, setUser] = useState(null);
   const [authModalMode, setAuthModalMode] = useState(null);
 
-  const [leaderboardData, setLeaderboardData] = useState({
-    leaderboard: [],
-    currentUserRank: null,
-    currentUserEntry: null,
-    myPredictions: [],
-  });
+  const fans = useFans(user, match?.currentGameId, wsStatus);
+  const { refreshLeaderboard, updatePoll } = fans;
+  const effects = useEffects();
+  const { playEvent } = effects;
   const [chatMessages, setChatMessages] = useState([]);
   const [chatDraft, setChatDraft] = useState("");
 
@@ -91,33 +92,12 @@ export default function useStadium() {
     }
   }, [match, balls, lastUpdatedText]);
 
-  const refreshLeaderboard = useCallback(async () => {
-    try {
-      const data = await fetchLeaderboard(MATCH_ID);
-      setLeaderboardData(data);
-    } catch {
-      // Keep last known leaderboard on transient error
-    }
-  }, []);
-
-  function triggerBallFlash(ball) {
-    let type = null;
-    let label = "";
-    if (ball.isWicket) {
-      type = "wicket";
-      label = `WICKET! ${ball.batterName} out`;
-    } else if (ball.batterRuns === 6) {
-      type = "six";
-      label = `MAXIMUM SIX! +${ball.runs}`;
-    } else if (ball.batterRuns === 4) {
-      type = "four";
-      label = `CRACKING FOUR! +${ball.runs}`;
-    }
-    if (!type) return;
-
+  function triggerBallFlash(ball, snapshot) {
+    const flash = celebration(ball, snapshot);
     clearTimeout(flashTimerRef.current);
-    setBallFlash({ type, label, seq: ball.seq });
-    flashTimerRef.current = setTimeout(() => setBallFlash(null), 2600);
+    setBallFlash(flash);
+    if (flash)
+      flashTimerRef.current = setTimeout(() => setBallFlash(null), 1750);
   }
 
   function triggerReactionBurst(kind) {
@@ -152,9 +132,8 @@ export default function useStadium() {
       }
 
       try {
-        const [matchesRes, lbRes, chatRes, reactRes] = await Promise.all([
+        const [matchesRes, chatRes, reactRes] = await Promise.all([
           fetchMatches(),
-          fetchLeaderboard(MATCH_ID),
           fetchChatMessages(MATCH_ID),
           fetchReactions(MATCH_ID).catch(() => ({ counts: DEFAULT_REACTIONS })),
         ]);
@@ -170,7 +149,6 @@ export default function useStadium() {
             lastSeqRef.current = demoMatch.latestSeq;
           }
         }
-        setLeaderboardData(lbRes);
         setChatMessages(chatRes.messages || []);
         if (reactRes?.counts) setReactions(reactRes.counts);
         setLoadError("");
@@ -199,6 +177,7 @@ export default function useStadium() {
     function connect() {
       if (cancelled) return;
       const since = hasConnectedOnceRef.current ? lastSeqRef.current : null;
+      let replaying = since !== null;
       const url = buildWebSocketUrl(MATCH_ID, since);
 
       setWsStatus(navigator.onLine === false ? "offline" : "reconnecting");
@@ -217,6 +196,7 @@ export default function useStadium() {
       };
 
       ws.onmessage = (event) => {
+        if (cancelled || wsRef.current !== ws) return;
         let payload;
         try {
           payload = JSON.parse(event.data);
@@ -283,11 +263,17 @@ export default function useStadium() {
             }),
           );
 
-          if (isNewSeq) {
-            triggerBallFlash(incomingBall);
+          if (isNewSeq && payload.match && !replaying) {
+            triggerBallFlash(incomingBall, payload.match);
+            playEvent(incomingBall);
           }
 
-          if (isNewSeq && incomingBall.isWicket && wicketAlertsRef.current) {
+          if (
+            isNewSeq &&
+            !replaying &&
+            incomingBall.isWicket &&
+            wicketAlertsRef.current
+          ) {
             const alertText = `WICKET! ${incomingBall.batterName} out (${incomingBall.totalRunsAfter}/${incomingBall.wicketsAfter})`;
             setWicketToast(alertText);
             if (
@@ -317,6 +303,10 @@ export default function useStadium() {
           payload.type === "match_state" ||
           payload.type === "replay_complete"
         ) {
+          if (payload.type === "replay_complete") {
+            replaying = false;
+            void refreshLeaderboard();
+          }
           if (payload.match && payload.match.latestSeq >= lastSeqRef.current) {
             const nextMatch = payload.match;
             const prevGameId = currentGameIdRef.current;
@@ -350,13 +340,20 @@ export default function useStadium() {
           return;
         }
 
+        if (
+          payload.type === "poll" &&
+          payload.gameId === currentGameIdRef.current
+        ) {
+          updatePoll(payload);
+          return;
+        }
         if (payload.type === "leaderboard") {
           void refreshLeaderboard();
         }
       };
 
       ws.onclose = () => {
-        if (cancelled) return;
+        if (cancelled || wsRef.current !== ws) return;
         setWsStatus(navigator.onLine === false ? "offline" : "reconnecting");
         const delayMs =
           navigator.onLine === false
@@ -364,7 +361,8 @@ export default function useStadium() {
             : Math.min(5000, 1000 * Math.pow(1.5, attempt));
         attempt += 1;
         clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(connect, delayMs);
+        if (navigator.onLine !== false)
+          reconnectTimer = setTimeout(connect, delayMs);
       };
 
       ws.onerror = () => {
@@ -405,27 +403,18 @@ export default function useStadium() {
         wsRef.current.close();
       }
     };
-  }, [refreshLeaderboard]);
+  }, [refreshLeaderboard, updatePoll, playEvent]);
 
   function handleAuthSuccess(result) {
     localStorage.setItem(TOKEN_STORAGE_KEY, result.token);
     setUser(result.user);
     setAuthModalMode(null);
-    void refreshLeaderboard();
   }
 
   function handleLogout() {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     setUser(null);
     setChatDraft("");
-    void refreshLeaderboard();
-  }
-
-  function handlePredictionSaved(newPrediction) {
-    setLeaderboardData((prev) => ({
-      ...prev,
-      myPredictions: [...(prev.myPredictions || []), newPrediction],
-    }));
   }
 
   function handleChatMessageCreated(savedMessage) {
@@ -474,12 +463,6 @@ export default function useStadium() {
   }
 
   useEffect(() => {
-    if (!match?.currentGameId) return;
-    setLeaderboardData((prev) => ({ ...prev, myPredictions: [] }));
-    void refreshLeaderboard();
-  }, [match?.currentGameId, refreshLeaderboard]);
-
-  useEffect(() => {
     if (!wicketToast) return;
     const timer = setTimeout(() => setWicketToast(""), 6000);
     return () => clearTimeout(timer);
@@ -502,8 +485,8 @@ export default function useStadium() {
     handleAuthSuccess,
     handleLogout,
     handleAdminAction,
-    leaderboardData,
-    handlePredictionSaved,
+    ...fans,
+    ...effects,
     chatMessages,
     chatDraft,
     setChatDraft,

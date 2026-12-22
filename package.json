@@ -12,6 +12,7 @@
     "test": "npm --prefix server test && npm --prefix server run test:load",
     "setup": "node scripts/prepare-local.mjs && npm run build",
     "test:ui": "node client/tests/mobile-ui.mjs",
+    "test:broadcast": "node client/tests/broadcast.mjs",
     "test:portal": "node client/tests/portal.cjs"
   }
 }

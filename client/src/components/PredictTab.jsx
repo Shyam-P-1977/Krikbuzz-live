@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Flame, Crosshair, Award, Trophy, ArrowUpRight } from "lucide-react";
 import { submitPrediction } from "../api.js";
 
 const BUCKETS = [
@@ -20,6 +21,7 @@ export default function PredictTab({
   leaderboardData,
   onPredictionSaved,
   onOpenAuth,
+  compact = false,
 }) {
   const [submittingBucket, setSubmittingBucket] = useState("");
   const [error, setError] = useState("");
@@ -40,7 +42,9 @@ export default function PredictTab({
     reason: "Loading over status...",
   };
 
-  const myPredictions = leaderboardData?.myPredictions || [];
+  const myPredictions = (leaderboardData?.myPredictions || []).filter(
+    (p) => p.gameId === match.currentGameId,
+  );
   const currentPrediction = myPredictions.find(
     (p) =>
       p.gameId === match.currentGameId &&
@@ -48,8 +52,9 @@ export default function PredictTab({
       p.over === target.over,
   );
   const totalPoints = leaderboardData?.currentUserEntry?.points ?? 0;
-  const activeInn = match.innings === 1 ? match.innings1 : match.innings2;
-  const legalInCurrentOver = (activeInn?.legalBalls || 0) % 6;
+  const legalInCurrentOver = match.currentOverBalls.filter(
+    (b) => b.isLegal,
+  ).length;
   const overProgressPct = Math.round((legalInCurrentOver / 6) * 100);
 
   async function handlePredict(bucket) {
@@ -64,6 +69,7 @@ export default function PredictTab({
 
     try {
       const res = await submitPrediction(match.matchId, {
+        gameId: match.currentGameId,
         innings: target.innings,
         over: target.over,
         bucket,
@@ -83,63 +89,52 @@ export default function PredictTab({
     target.locked || currentPrediction || submittingBucket,
   );
 
+  const { fanStats, currentUserRank: rank, leaderboard } = leaderboardData;
+  const next = rank > 1 ? leaderboard[rank - 2] : null;
+  const badges = [
+    [fanStats?.best > 0, "Exact Over Call", "Call an over exactly"],
+    [fanStats?.best >= 3, "Hot Streak ×3", "Make three exact calls in a row"],
+    [fanStats?.boundaryHunter, "Boundary Hunter", "Correctly predict 11+ runs"],
+  ];
   return (
-    <div className="predict-stack">
+    <div className={"predict-stack" + (compact ? " mini-predict" : "")}>
       <section className="panel" aria-label="Over prediction">
         <div className="section-head">
-          <div>
-            <p className="eyebrow">Next Over Predictor</p>
-            <h2 className="section-title">
-              Innings {target.innings} · Over {target.over}
-            </h2>
-          </div>
+          <h2>
+            <Crosshair size={20} />
+            Predict the over
+          </h2>
           <span
-            className={`lock-pill ${target.locked ? "lock-closed" : "lock-open"}`}
+            className={
+              "lock-pill " + (target.locked ? "lock-closed" : "lock-open")
+            }
           >
             {target.locked
-              ? "🔒 Locked"
+              ? "Locked"
               : currentPrediction
-                ? "✓ Submitted"
-                : "🟢 Open"}
+                ? "Submitted"
+                : "Open"}
           </span>
         </div>
-
-        <p className="muted-text">{target.reason}</p>
-
+        <p className="predict-prompt">
+          {match["innings" + target.innings].battingTeamShort} · Innings{" "}
+          {target.innings} · Over {target.over}
+        </p>
+        <p className="muted-text">
+          {target.locked ? target.reason : "How many runs will they score?"}
+        </p>
         <div className="lock-meter-wrap" aria-label="Current over progress">
-          <div className="lock-meter-meta">
-            <span>Current Over {match.currentOver} progress</span>
-            <span>{legalInCurrentOver}/6 legal balls</span>
-          </div>
           <div className="chase-bar-track">
             <div
               className="chase-bar-fill"
-              style={{ width: `${overProgressPct}%` }}
+              style={{ width: overProgressPct + "%" }}
             />
           </div>
-        </div>
-
-        <p className="scoring-rules">
-          Scoring: <strong>10 pts</strong> exact bucket · <strong>3 pts</strong>{" "}
-          adjacent bucket · <strong>0 pts</strong> otherwise. Locks on first
-          delivery (including wides &amp; no-balls).
-        </p>
-
-        {!user && (
-          <div className="auth-callout">
-            <p>
-              Sign in as a fan to submit predictions and climb the leaderboard.
-            </p>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onOpenAuth("login")}
-            >
-              Sign In / Sign Up to Predict
-            </button>
+          <div className="lock-meter-meta">
+            <span>Locks on the first ball</span>
+            <span>{legalInCurrentOver}/6 this over</span>
           </div>
-        )}
-
+        </div>
         {error && (
           <div className="alert alert-error" role="alert">
             {error}
@@ -180,30 +175,72 @@ export default function PredictTab({
           })}
         </div>
 
+        <p className="scoring-rules">
+          <b>+10</b> exact · <b>+3</b> adjacent · <b>0</b> miss
+        </p>
+        {!user && (
+          <button
+            type="button"
+            className="btn btn-primary login-pick"
+            onClick={() => onOpenAuth("login")}
+          >
+            Sign in to predict
+          </button>
+        )}
+        {compact && (
+          <a className="see-all" href="#/match/demo/predict">
+            Predictions & badges <ArrowUpRight size={16} />
+          </a>
+        )}
         {user && (
-          <div className="my-predict-summary">
-            <div className="summary-stat">
-              <span className="muted-small">Your Points</span>
-              <strong>{totalPoints} pts</strong>
+          <>
+            <div className="my-predict-summary">
+              <div className="summary-stat">
+                <span className="muted-small">Your Points</span>
+                <strong>{totalPoints} pts</strong>
+              </div>
+              <div className="summary-stat">
+                <span className="muted-small">Your Rank</span>
+                <strong>
+                  {leaderboardData?.currentUserRank
+                    ? `#${leaderboardData.currentUserRank}`
+                    : "Unranked"}
+                </strong>
+              </div>
+              <div className="summary-stat">
+                <span className="muted-small">Exact streak</span>
+                <strong>
+                  <Flame size={15} /> ×{fanStats?.streak ?? 0}
+                </strong>
+              </div>
             </div>
-            <div className="summary-stat">
-              <span className="muted-small">Your Rank</span>
-              <strong>
-                {leaderboardData?.currentUserRank
-                  ? `#${leaderboardData.currentUserRank}`
-                  : "Unranked"}
-              </strong>
-            </div>
-            <div className="summary-stat">
-              <span className="muted-small">This Over Pick</span>
-              <strong>
-                {currentPrediction ? currentPrediction.bucket : "None"}
-              </strong>
-            </div>
-          </div>
+            {next && (
+              <p className="rank-goal">
+                You need +{next.points - totalPoints + 1} pts to overtake #
+                {next.rank}!
+              </p>
+            )}
+            {rank === 1 && (
+              <p className="rank-goal">You’re leading the leaderboard!</p>
+            )}
+            {!compact && (
+              <div className="achievements">
+                <h3>
+                  <Award size={18} /> Fan badges
+                </h3>
+                {badges.map(([earned, name, goal]) => (
+                  <div key={name} className={earned ? "earned" : ""}>
+                    <Trophy size={16} />
+                    <b>{name}</b>
+                    <span>{earned ? "Earned" : goal}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
 
-        {myPredictions.length > 0 && (
+        {!compact && myPredictions.length > 0 && (
           <div className="recent-picks">
             <h3 className="section-mini-title">Your Picks (Current Game)</h3>
             <ul className="picks-list">
@@ -228,50 +265,52 @@ export default function PredictTab({
         )}
       </section>
 
-      <section className="panel" aria-label="Live leaderboard">
-        <div className="section-head">
-          <h2 className="section-title">Live Leaderboard</h2>
-          {user && leaderboardData?.currentUserRank && (
-            <span className="rank-chip">
-              Your Rank: #{leaderboardData.currentUserRank}
-            </span>
-          )}
-        </div>
+      {!compact && (
+        <section className="panel" aria-label="Live leaderboard">
+          <div className="section-head">
+            <h2 className="section-title">Live Leaderboard</h2>
+            {user && leaderboardData?.currentUserRank && (
+              <span className="rank-chip">
+                Your Rank: #{leaderboardData.currentUserRank}
+              </span>
+            )}
+          </div>
 
-        {!leaderboardData?.leaderboard ||
-        leaderboardData.leaderboard.length === 0 ? (
-          <p className="muted-text">
-            No settled predictions yet. Predict the next over to get on the
-            board!
-          </p>
-        ) : (
-          <ol className="leaderboard-list">
-            {leaderboardData.leaderboard.map((entry) => {
-              const isMe = user && entry.userId === user.id;
-              return (
-                <li
-                  key={entry.userId}
-                  className={`leaderboard-row ${isMe ? "leaderboard-me" : ""}`}
-                >
-                  <div className="lb-left">
-                    <span className="lb-rank">{formatMedal(entry.rank)}</span>
-                    <span className="lb-name">
-                      {entry.userName}
-                      {isMe ? " (You)" : ""}
-                    </span>
-                  </div>
-                  <div className="lb-right">
-                    <strong>{entry.points} pts</strong>
-                    <span className="muted-small">
-                      {entry.exactHits} exact · {entry.predictionsCount} picks
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+          {!leaderboardData?.leaderboard ||
+          leaderboardData.leaderboard.length === 0 ? (
+            <p className="muted-text">
+              No settled predictions yet. Predict the next over to get on the
+              board!
+            </p>
+          ) : (
+            <ol className="leaderboard-list">
+              {leaderboardData.leaderboard.map((entry) => {
+                const isMe = user && entry.userId === user.id;
+                return (
+                  <li
+                    key={entry.userId}
+                    className={`leaderboard-row ${isMe ? "leaderboard-me" : ""}`}
+                  >
+                    <div className="lb-left">
+                      <span className="lb-rank">{formatMedal(entry.rank)}</span>
+                      <span className="lb-name">
+                        {entry.userName}
+                        {isMe ? " (You)" : ""}
+                      </span>
+                    </div>
+                    <div className="lb-right">
+                      <strong>{entry.points} pts</strong>
+                      <span className="muted-small">
+                        {entry.exactHits} exact · {entry.predictionsCount} picks
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
     </div>
   );
 }

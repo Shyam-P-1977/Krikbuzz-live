@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { navigateTabs } from "../tabs.js";
 import { loginUser, signupFan } from "../api.js";
 
 export default function AuthModal({
@@ -12,6 +13,12 @@ export default function AuthModal({
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const dialog = useRef(null);
+  useEffect(() => {
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
 
   function switchMode(nextMode) {
     setMode(nextMode);
@@ -38,7 +45,12 @@ export default function AuthModal({
   }
 
   return (
-    <div
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
@@ -68,11 +80,15 @@ export default function AuthModal({
           className="tabs-segmented"
           role="tablist"
           aria-label="Authentication mode"
+          onKeyDown={navigateTabs}
         >
           <button
             type="button"
             role="tab"
             aria-selected={mode === "login"}
+            tabIndex={mode === "login" ? 0 : -1}
+            id="login-tab"
+            aria-controls="auth-panel"
             className={`seg-btn ${mode === "login" ? "seg-btn-active" : ""}`}
             onClick={() => switchMode("login")}
           >
@@ -82,6 +98,9 @@ export default function AuthModal({
             type="button"
             role="tab"
             aria-selected={mode === "signup"}
+            tabIndex={mode === "signup" ? 0 : -1}
+            id="signup-tab"
+            aria-controls="auth-panel"
             className={`seg-btn ${mode === "signup" ? "seg-btn-active" : ""}`}
             onClick={() => switchMode("signup")}
           >
@@ -95,7 +114,13 @@ export default function AuthModal({
           </div>
         )}
 
-        <form className="stack-form" onSubmit={handleSubmit}>
+        <form
+          className="stack-form"
+          onSubmit={handleSubmit}
+          id="auth-panel"
+          role="tabpanel"
+          aria-labelledby={mode + "-tab"}
+        >
           {mode === "signup" && (
             <div className="field">
               <label htmlFor="auth-name">Full Name</label>
@@ -168,6 +193,6 @@ export default function AuthModal({
           </button>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 }

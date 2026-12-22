@@ -7,6 +7,8 @@ import {
   ChevronRight,
   LogOut,
   Menu,
+  Moon,
+  Sun,
   Search,
   UserRound,
   X,
@@ -23,7 +25,7 @@ const nav = [
   ["teams", "Teams"],
   ["news", "News"],
   ["rankings", "Rankings"],
-  ["match/demo/predict", "Fan Zone"],
+  ["match/demo", "Match Centre"],
 ];
 const searchData = [
   {
@@ -129,7 +131,7 @@ function SearchBox({ close }) {
   );
 }
 
-export default function Header({ page }) {
+export default function Header({ page, theme, toggleTheme }) {
   const {
     user,
     setAuthModalMode,
@@ -162,7 +164,12 @@ export default function Header({ page }) {
       window.removeEventListener("hashchange", close);
     };
   }, []);
-  const active = page === "match" ? "scores" : page;
+  const active =
+    page === "match"
+      ? location.hash.startsWith("#/match/demo")
+        ? "match/demo"
+        : "scores"
+      : page;
   return (
     <header ref={root} className="topbar">
       <div className="container header-inner">
@@ -228,6 +235,19 @@ export default function Header({ page }) {
           </a>
         </nav>
         <div className="header-actions">
+          <button
+            className="icon theme-toggle"
+            onClick={toggleTheme}
+            aria-label="Night Mode"
+            aria-pressed={theme === "dark"}
+            title={
+              theme === "dark"
+                ? "Switch to Daylight Mode"
+                : "Switch to Night Mode"
+            }
+          >
+            {theme === "dark" ? <Sun /> : <Moon />}
+          </button>
           <button
             className="icon"
             onClick={() => toggle("search")}

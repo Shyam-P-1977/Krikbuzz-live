@@ -98,7 +98,10 @@ export async function moderateChatMessage(text) {
 
     return { allowed: true, provider: "gemini" };
   } catch (err) {
-    console.warn("Gemini moderation fallback (allowing clean local check):", err.message);
+    console.warn(
+      "Gemini moderation fallback (allowing clean local check):",
+      err.message,
+    );
     return { allowed: true, provider: "local-fallback" };
   }
 }
@@ -109,7 +112,7 @@ function buildFallbackCommentary(ball) {
     return `${prefix}: OUT! ${ball.batterName} departs (${ball.wicketType || "out"}), ${ball.battingTeamShort} now ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
   }
   if (ball.extraType === "wide") {
-    return `${prefix}: Wide ball down leg, 1 extra added — ${ball.battingTeamShort} move to ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
+    return `${prefix}: Wide, ${ball.extraRuns} extra added — ${ball.battingTeamShort} move to ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
   }
   if (ball.extraType === "noball") {
     return `${prefix}: No-ball! ${ball.runs} run(s) added (${ball.batterRuns} off the bat), score ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
@@ -118,10 +121,10 @@ function buildFallbackCommentary(ball) {
     return `${prefix}: SIX! ${ball.batterName} launches it over the ropes — ${ball.battingTeamShort} ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
   }
   if (ball.batterRuns === 4) {
-    return `${prefix}: FOUR! Crisply dispatched to the boundary — ${ball.battingTeamShort} ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
+    return `${prefix}: FOUR! ${ball.batterName} collects four — ${ball.battingTeamShort} ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
   }
   if (ball.runs === 0) {
-    return `${prefix}: Dot ball, tight line from ${ball.bowlerName} (${ball.totalRunsAfter}/${ball.wicketsAfter}).`;
+    return `${prefix}: Dot ball, no change to the score (${ball.totalRunsAfter}/${ball.wicketsAfter}).`;
   }
   return `${prefix}: ${ball.runs} run${ball.runs > 1 ? "s" : ""} taken, ${ball.battingTeamShort} reach ${ball.totalRunsAfter}/${ball.wicketsAfter}.`;
 }
@@ -140,37 +143,25 @@ export async function generateBallCommentary(ball) {
   }
 
   try {
-    const ballFacts = {
-      innings: ball.innings,
-      overDisplay: ball.overDisplay,
-      battingTeam: ball.battingTeamShort,
-      bowlerName: ball.bowlerName,
-      batterName: ball.batterName,
-      runs: ball.runs,
-      batterRuns: ball.batterRuns,
-      extraType: ball.extraType,
-      extraRuns: ball.extraRuns,
-      isWicket: ball.isWicket,
-      wicketType: ball.wicketType || null,
-      scoreAfter: `${ball.totalRunsAfter}/${ball.wicketsAfter}`,
-      oversAfter: ball.oversAfter,
-    };
-
-    const prompt = [
-      "Write exactly ONE punchy sentence (max 22 words) of cricket commentary using ONLY the fields in this delivery JSON.",
-      "Do NOT invent any external match history, career stats, pitch info, or unrecorded details.",
-      `Delivery JSON: ${JSON.stringify(ballFacts)}`,
-    ].join("\n");
-
+    // Constrain the model to choosing a style. Only recorded values can reach the feed.
+    const summary =
+      ball.summaryText +
+      " · " +
+      ball.battingTeamShort +
+      " " +
+      ball.totalRunsAfter +
+      "/" +
+      ball.wicketsAfter;
+    const options = [buildFallbackCommentary(ball), summary];
     const response = await client.models.generateContent({
       model: getModelName(),
-      contents: prompt,
+      contents:
+        "Pick the clearest broadcast line for this delivery. Reply only with 1 or 2.\n1. " +
+        options[0] +
+        "\n2. " +
+        options[1],
     });
-
-    const text = response?.text?.trim().replace(/\s+/g, " ");
-    if (text) {
-      return text;
-    }
+    return options[response?.text?.trim() === "2" ? 1 : 0];
   } catch (err) {
     console.warn("Gemini commentary fallback:", err.message);
   }
@@ -195,7 +186,7 @@ function buildVerifiedTopScorerAnswer(stats) {
     const names = stats.topScorers
       .map((b) => `${b.name} (${b.team}, ${b.runs} runs off ${b.balls} balls)`)
       .join(" and ");
-    return `There is a tie for top scorer: ${names} both lead with ${stats.topScorers[0].runs} runs each.`;
+    return `There is a tie for top scorer: ${names} lead with ${stats.topScorers[0].runs} runs each.`;
   }
 
   const top = stats.topScorers[0];
@@ -221,7 +212,11 @@ function buildDeterministicGroundedAnswer(match, stats, question) {
     return "No deliveries have been recorded in the current game yet, so live stats are still starting.";
   }
 
-  if (/(top\s*scor|highest\s*(run|scor)|most\s*runs|leading\s*scor|best\s*bat)/i.test(q)) {
+  if (
+    /(top\s*scor|highest\s*(run|scor)|most\s*runs|leading\s*scor|best\s*bat)/i.test(
+      q,
+    )
+  ) {
     return buildVerifiedTopScorerAnswer(stats);
   }
 
@@ -239,7 +234,7 @@ function buildDeterministicGroundedAnswer(match, stats, question) {
     return matchingOvers
       .map(
         (o) =>
-          `Innings ${o.innings}, Over ${o.over}: ${o.runs} runs, ${o.wickets} wicket(s) (${o.completed ? "completed" : `${o.legalBalls}/6 legal balls`}).`
+          `Innings ${o.innings}, Over ${o.over}: ${o.runs} runs, ${o.wickets} wicket(s) (${o.completed ? "completed" : `${o.legalBalls}/6 legal balls`}).`,
       )
       .join(" ");
   }
@@ -249,7 +244,10 @@ function buildDeterministicGroundedAnswer(match, stats, question) {
       return "No wickets have fallen yet in the current game.";
     }
     const list = stats.topBowlers
-      .map((b) => `${b.name} (${b.wickets}/${b.runsConceded} in ${formatOvers(b.legalBalls)} ov)`)
+      .map(
+        (b) =>
+          `${b.name} (${b.wickets}/${b.runsConceded} in ${formatOvers(b.legalBalls)} ov)`,
+      )
       .join(" and ");
     return `Leading wicket-taker(s) in this game: ${list}.`;
   }
@@ -262,14 +260,21 @@ function buildDeterministicGroundedAnswer(match, stats, question) {
     return `Recorded boundaries in this game: ${stats.boundaries.fours} fours and ${stats.boundaries.sixes} sixes.`;
   }
 
-  if (/(score|chase|target|need|remain|who\s+is\s+winning|status|result|summary)/i.test(q)) {
+  if (
+    /(score|chase|target|need|remain|who\s+is\s+winning|status|result|summary)/i.test(
+      q,
+    )
+  ) {
     const inn1 = `${match.innings1.battingTeamShort} ${stats.innings1.totalRuns}/${stats.innings1.wickets} (${stats.innings1.overs} ov, RR ${stats.innings1.runRate})`;
     if (match.status === "completed") {
-      return `${match.resultText} (${inn1}; ${match.innings2.battingTeamShort} ${stats.innings2.totalRuns}/${stats.innings2.wickets} in ${stats.innings2.overs} ov).`;
+      return `${match.resultText} (${inn1}, ${match.innings2.battingTeamShort} ${stats.innings2.totalRuns}/${stats.innings2.wickets} in ${stats.innings2.overs} ov).`;
     }
     if (match.innings === 2 && match.target != null) {
       const needed = Math.max(0, match.target - stats.innings2.totalRuns);
-      const ballsLeft = Math.max(0, match.maxOvers * 6 - stats.innings2.legalBalls);
+      const ballsLeft = Math.max(
+        0,
+        match.maxOvers * 6 - stats.innings2.legalBalls,
+      );
       return `${match.innings2.battingTeamShort} are ${stats.innings2.totalRuns}/${stats.innings2.wickets} (${stats.innings2.overs} ov), chasing ${match.target} (${needed} needed from ${ballsLeft} balls). Earlier: ${inn1}.`;
     }
     return `${inn1} in Innings 1.`;
@@ -277,17 +282,25 @@ function buildDeterministicGroundedAnswer(match, stats, question) {
 
   // Check if a specific batter or bowler name is mentioned
   const lowerQ = q.toLowerCase();
-  const matchedBatter = stats.allBatters.find((b) =>
-    lowerQ.includes(b.name.toLowerCase()) ||
-    b.name.toLowerCase().split(" ").some((part) => part.length > 2 && lowerQ.includes(part))
+  const matchedBatter = stats.allBatters.find(
+    (b) =>
+      lowerQ.includes(b.name.toLowerCase()) ||
+      b.name
+        .toLowerCase()
+        .split(" ")
+        .some((part) => part.length > 2 && lowerQ.includes(part)),
   );
   if (matchedBatter) {
     return `${matchedBatter.name} (${matchedBatter.team}) has scored ${matchedBatter.runs} runs off ${matchedBatter.balls} balls (${matchedBatter.fours} fours, ${matchedBatter.sixes} sixes)${matchedBatter.isOut ? ", out" : ", not out"}.`;
   }
 
-  const matchedBowler = stats.allBowlers.find((b) =>
-    lowerQ.includes(b.name.toLowerCase()) ||
-    b.name.toLowerCase().split(" ").some((part) => part.length > 2 && lowerQ.includes(part))
+  const matchedBowler = stats.allBowlers.find(
+    (b) =>
+      lowerQ.includes(b.name.toLowerCase()) ||
+      b.name
+        .toLowerCase()
+        .split(" ")
+        .some((part) => part.length > 2 && lowerQ.includes(part)),
   );
   if (matchedBowler) {
     return `${matchedBowler.name} has bowled ${formatOvers(matchedBowler.legalBalls)} overs, conceding ${matchedBowler.runsConceded} runs for ${matchedBowler.wickets} wicket(s).`;
@@ -311,77 +324,46 @@ export async function answerMatchQuestion(match, balls, question) {
     return "No deliveries have been recorded in the current game yet, so match statistics are not available yet.";
   }
 
-  // Always compute verified deterministic stats first for top-scorer & ties
-  const isTopScorerQuery = /(top\s*scor|highest\s*(run|scor)|most\s*runs|leading\s*scor|best\s*bat)/i.test(
-    trimmedQuestion
-  );
-  const verifiedTopScorerAnswer = buildVerifiedTopScorerAnswer(stats);
-  const verifiedLastOverAnswer = buildVerifiedLastOverAnswer(stats);
-
   if (testAiAdapter?.answerMatch) {
     return testAiAdapter.answerMatch({
       match,
       stats,
       question: trimmedQuestion,
-      verifiedTopScorerAnswer,
-      verifiedLastOverAnswer,
+      verifiedTopScorerAnswer: buildVerifiedTopScorerAnswer(stats),
+      verifiedLastOverAnswer: buildVerifiedLastOverAnswer(stats),
     });
   }
 
+  const direct = buildDeterministicGroundedAnswer(
+    match,
+    stats,
+    trimmedQuestion,
+  );
+  if (!direct.startsWith("The stored match records do not contain the answer"))
+    return direct;
   const client = getGeminiClient();
-  if (!client) {
-    return buildDeterministicGroundedAnswer(match, stats, trimmedQuestion);
-  }
-
+  if (!client) return direct;
+  // Gemini can interpret a paraphrase, but never supplies a fact or a number.
+  const topics = {
+    leader: "top scorer",
+    wickets: "most wickets",
+    score: "chase",
+    last: "previous over",
+    extras: "extras",
+    boundaries: "boundaries",
+  };
   try {
-    const verifiedFacts = {
-      matchTitle: match.title,
-      gameId: match.currentGameId,
-      status: match.status,
-      innings: match.innings,
-      target: match.target,
-      resultText: match.resultText || null,
-      verifiedTopScorers: stats.topScorers,
-      isTopScorerTie: stats.isTopScorerTie,
-      verifiedLastCompletedOver: stats.lastCompletedOver,
-      innings1: stats.innings1,
-      innings2: stats.innings2,
-      oversSummary: stats.allOvers,
-      topBowlers: stats.topBowlers,
-      boundaries: stats.boundaries,
-    };
-
-    const prompt = [
-      "You are Krikbuzz Live's match analyst.",
-      "Answer the user's question using ONLY the verified_match_facts JSON below.",
-      "Do NOT invent any data, player info, weather, umpires, or historical facts outside verified_match_facts.",
-      "If verified_match_facts does not contain the answer, respond clearly that the stored match records do not contain that information.",
-      "If the question asks for the top scorer and isTopScorerTie is true, explicitly name ALL tied top scorers and their exact run totals.",
-      `verified_match_facts: ${JSON.stringify(verifiedFacts)}`,
-      `Question: ${JSON.stringify(trimmedQuestion)}`,
-    ].join("\n");
-
     const response = await client.models.generateContent({
       model: getModelName(),
-      contents: prompt,
+      contents:
+        "Choose one topic only if this question asks about a live cricket statistic: leader (top batter), wickets (best bowler), score, last (previous over), extras, boundaries. Reply 'unknown' otherwise. Question: " +
+        JSON.stringify(trimmedQuestion),
     });
-
-    const answer = response?.text?.trim();
-    if (answer) {
-      // Safety check: ensure top-scorer answers never omit a tied batter
-      if (isTopScorerQuery && stats.isTopScorerTie) {
-        const includesAllTied = stats.topScorers.every((b) =>
-          answer.toLowerCase().includes(b.name.toLowerCase())
-        );
-        if (!includesAllTied) {
-          return verifiedTopScorerAnswer;
-        }
-      }
-      return answer;
-    }
+    const key = response?.text?.trim().toLowerCase();
+    if (Object.hasOwn(topics, key))
+      return buildDeterministicGroundedAnswer(match, stats, topics[key]);
   } catch (err) {
     console.warn("Gemini Ask fallback:", err.message);
   }
-
-  return buildDeterministicGroundedAnswer(match, stats, trimmedQuestion);
+  return direct;
 }

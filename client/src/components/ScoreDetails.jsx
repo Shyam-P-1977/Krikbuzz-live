@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { navigateTabs } from "../tabs.js";
 import { overs, rate, teams } from "../data/archive.js";
 import { Filters, Flag, Score } from "./Common.jsx";
 
@@ -178,7 +179,12 @@ function Commentary({ balls, codes }) {
         value={filter}
         onChange={setFilter}
       />
-      <div className="commentary-feed">
+      <div
+        className="commentary-feed"
+        tabIndex={0}
+        role="region"
+        aria-label="Ball-by-ball commentary"
+      >
         {list.slice(0, max).map((b) => (
           <div className="delivery" key={b.seq}>
             <div>
@@ -234,11 +240,27 @@ function Momentum({ codes, oversData, limit, balls }) {
     <>
       <h3>Runs per over</h3>
       <div className="momentum-scroll">
-        <div className="momentum-chart" style={{ minWidth: limit * 23 }}>
+        <div className="momentum-chart" style={{ minWidth: limit * 44 }}>
           {Array.from({ length: limit }, (_, idx) => (
             <button
               key={idx}
-              aria-label={"Over " + (idx + 1)}
+              aria-label={
+                "Over " +
+                (idx + 1) +
+                ". " +
+                oversData
+                  .filter((o) => o.over === idx + 1)
+                  .map(
+                    (o) =>
+                      codes[o.innings - 1] +
+                      " " +
+                      o.runs +
+                      " runs, " +
+                      o.wickets +
+                      " wickets",
+                  )
+                  .join(". ")
+              }
               aria-pressed={idx + 1 === current}
               onClick={() => setOver(idx + 1)}
             >
@@ -304,10 +326,18 @@ export default function ScoreDetails({
   const [view, select] = useState(initial);
   return (
     <section className="panel subviews">
-      <div className="view-tabs" role="tablist" aria-label="Match detail views">
+      <div
+        className="view-tabs"
+        role="tablist"
+        aria-label="Match detail views"
+        onKeyDown={navigateTabs}
+      >
         {["Commentary", "Scorecard", "Momentum"].map((k) => (
           <button
             role="tab"
+            id={"detail-" + k}
+            aria-controls="score-details"
+            tabIndex={k === view ? 0 : -1}
             key={k}
             aria-selected={k === view}
             className={k === view ? "selected" : ""}
@@ -317,23 +347,31 @@ export default function ScoreDetails({
           </button>
         ))}
       </div>
-      {view === "Commentary" && <Commentary balls={balls} codes={codes} />}
-      {view === "Scorecard" && (
-        <Scorecard
-          codes={codes}
-          scores={scores}
-          active={active}
-          balls={balls}
-        />
-      )}
-      {view === "Momentum" && (
-        <Momentum
-          codes={codes}
-          oversData={oversData}
-          limit={limit}
-          balls={balls}
-        />
-      )}
+      <div
+        role="tabpanel"
+        tabIndex={0}
+        id="score-details"
+        className="stack"
+        aria-labelledby={"detail-" + view}
+      >
+        {view === "Commentary" && <Commentary balls={balls} codes={codes} />}
+        {view === "Scorecard" && (
+          <Scorecard
+            codes={codes}
+            scores={scores}
+            active={active}
+            balls={balls}
+          />
+        )}
+        {view === "Momentum" && (
+          <Momentum
+            codes={codes}
+            oversData={oversData}
+            limit={limit}
+            balls={balls}
+          />
+        )}
+      </div>
     </section>
   );
 }

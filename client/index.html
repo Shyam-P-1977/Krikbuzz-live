@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#007b65" />
+    <meta name="theme-color" content="#0b171e" />
+    <script>
+      // Set the theme before the first paint, including on offline reloads.
+      let theme;
+      try { theme = localStorage.getItem("krikbuzz_theme"); } catch {}
+      if (theme !== "dark" && theme !== "light") {
+        theme = window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#006b57" : "#0b171e";
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>Krikbuzz — Cricket Scores, News &amp; Replays</title>

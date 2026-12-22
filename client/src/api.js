@@ -76,19 +76,32 @@ export function fetchMatches() {
 
 export function fetchBallsSince(matchId, since) {
   const query =
-    since !== null && since !== undefined ? `?since=${encodeURIComponent(since)}` : "";
+    since !== null && since !== undefined
+      ? `?since=${encodeURIComponent(since)}`
+      : "";
   return request(`/api/matches/${encodeURIComponent(matchId)}/balls${query}`);
 }
 
-export function submitPrediction(matchId, { innings, over, bucket }) {
+export function submitPrediction(matchId, { innings, over, bucket, gameId }) {
   return request(`/api/matches/${encodeURIComponent(matchId)}/predictions`, {
     method: "POST",
-    body: JSON.stringify({ innings, over, bucket }),
+    body: JSON.stringify({ innings, over, bucket, gameId }),
   });
 }
 
 export function fetchLeaderboard(matchId) {
   return request(`/api/matches/${encodeURIComponent(matchId)}/leaderboard`);
+}
+
+export function fetchPoll(matchId) {
+  return request(`/api/matches/${encodeURIComponent(matchId)}/poll`);
+}
+
+export function voteInPoll(matchId, gameId, team) {
+  return request(`/api/matches/${encodeURIComponent(matchId)}/poll`, {
+    method: "POST",
+    body: JSON.stringify({ gameId, team }),
+  });
 }
 
 export function fetchChatMessages(matchId) {

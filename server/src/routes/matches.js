@@ -2,6 +2,7 @@ import { Router } from "express";
 import Match from "../models/Match.js";
 import Ball from "../models/Ball.js";
 import Prediction from "../models/Prediction.js";
+import PollVote from "../models/PollVote.js";
 import ChatMessage from "../models/ChatMessage.js";
 import {
   buildMatchSnapshot,
@@ -14,11 +15,7 @@ import {
 import { answerMatchQuestion, moderateChatMessage } from "../services/ai.js";
 import { chatRateLimiter } from "../services/rateLimit.js";
 import { realtimeBus } from "../services/pubsub.js";
-import {
-  optionalAuth,
-  requireAuth,
-  requireRole,
-} from "../middleware/auth.js";
+import { optionalAuth, requireAuth, requireRole } from "../middleware/auth.js";
 
 const router = Router();
 const VALID_REACTIONS = new Set(["clap", "fire", "six", "wicket"]);
@@ -45,7 +42,7 @@ router.get("/", async (_req, res, next) => {
           .sort({ seq: 1 })
           .lean();
         return buildMatchSnapshot(match, balls);
-      })
+      }),
     );
 
     res.status(200).json({ matches: snapshots });
@@ -69,7 +66,9 @@ router.get("/:id/balls", async (req, res, next) => {
       if (!Number.isInteger(sinceSeq) || sinceSeq < 0) {
         return res
           .status(400)
-          .json({ error: "Query parameter 'since' must be a non-negative integer" });
+          .json({
+            error: "Query parameter 'since' must be a non-negative integer",
+          });
       }
       query = { matchId: match.matchId, seq: { $gt: sinceSeq } };
     } else {
@@ -111,7 +110,12 @@ router.post("/:id/predictions", requireAuth, async (req, res, next) => {
       return res.status(404).json({ error: "Match not found" });
     }
 
-    const { innings, over, bucket } = req.body ?? {};
+    const { innings, over, bucket, gameId } = req.body ?? {};
+    if (gameId != null && gameId !== match.currentGameId) {
+      return res
+        .status(409)
+        .json({ error: "A new game has started. Pick an over in this game." });
+    }
     const parsedInnings = Number(innings);
     const parsedOver = Number(over);
 
@@ -126,7 +130,9 @@ router.post("/:id/predictions", requireAuth, async (req, res, next) => {
     ) {
       return res
         .status(400)
-        .json({ error: `Over must be an integer between 1 and ${match.maxOvers}` });
+        .json({
+          error: `Over must be an integer between 1 and ${match.maxOvers}`,
+        });
     }
 
     if (!PREDICTION_BUCKETS.includes(bucket)) {
@@ -191,7 +197,7 @@ router.get("/:id/leaderboard", optionalAuth, async (req, res, next) => {
 
     const payload = await getLeaderboardPayload(
       match.matchId,
-      req.user?.id || null
+      req.user?.id || null,
     );
 
     let myPredictions = [];
@@ -205,12 +211,107 @@ router.get("/:id/leaderboard", optionalAuth, async (req, res, next) => {
         .lean();
     }
 
-    return res.status(200).json({
-      ...payload,
-      myPredictions,
-    });
+    let fanStats = null;
+    if (req.user) {
+      // Derive achievements from settled picks, including games before this feature.
+      const calls = await Prediction.find({
+        matchId: match.matchId,
+        userId: req.user.id,
+        settled: true,
+      })
+        .select("pointsAwarded actualBucket settledAt innings over gameId")
+        .sort({ settledAt: -1, _id: -1 })
+        .lean();
+      let current = 0,
+        best = 0,
+        run = 0;
+      let boundaryHunter = false;
+      for (const [i, call] of calls.entries()) {
+        run = call.pointsAwarded === 10 ? run + 1 : 0;
+        if (i === current && run) current++;
+        best = Math.max(best, run);
+        if (run && call.actualBucket === "11+") boundaryHunter = true;
+      }
+      fanStats = {
+        streak: current,
+        best,
+        boundaryHunter,
+        lastCall: calls[0] || null,
+      };
+    }
+    return res
+      .status(200)
+      .json({
+        ...payload,
+        myPredictions,
+        fanStats,
+        gameId: match.currentGameId,
+      });
   } catch (err) {
     return next(err);
+  }
+});
+
+async function pollTotals(match) {
+  const filter = { matchId: match.matchId, gameId: match.currentGameId };
+  const grouped = await PollVote.aggregate([
+    { $match: filter },
+    { $group: { _id: "$team", votes: { $sum: 1 } } },
+  ]);
+  const counts = { [match.teamA.shortName]: 0, [match.teamB.shortName]: 0 };
+  for (const row of grouped) counts[row._id] = row.votes;
+  return {
+    ...filter,
+    counts,
+    total: grouped.reduce((n, row) => n + row.votes, 0),
+  };
+}
+
+router.get("/:id/poll", optionalAuth, async (req, res, next) => {
+  try {
+    const match = await Match.findOne({ matchId: req.params.id }).lean();
+    if (!match) return res.status(404).json({ error: "Match not found" });
+    const myVote =
+      req.user &&
+      (await PollVote.findOne({
+        matchId: match.matchId,
+        gameId: match.currentGameId,
+        userId: req.user.id,
+      }).lean());
+    res.json({ ...(await pollTotals(match)), myVote: myVote?.team || null });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/:id/poll", requireAuth, async (req, res, next) => {
+  try {
+    const match = await Match.findOne({ matchId: req.params.id }).lean();
+    if (!match) return res.status(404).json({ error: "Match not found" });
+    const { gameId, team } = req.body || {};
+    if (gameId !== match.currentGameId || match.status === "completed") {
+      return res
+        .status(409)
+        .json({ error: "Voting has closed for this game." });
+    }
+    if (![match.teamA.shortName, match.teamB.shortName].includes(team)) {
+      return res.status(400).json({ error: "Choose a team in this match." });
+    }
+    await PollVote.create({
+      matchId: match.matchId,
+      gameId,
+      userId: req.user.id,
+      team,
+    });
+    const poll = await pollTotals(match);
+    await realtimeBus.publish({ type: "poll", ...poll });
+    res.status(201).json({ ...poll, myVote: team });
+  } catch (err) {
+    if (err.code === 11000)
+      return res
+        .status(409)
+        .json({ error: "You have already voted in this game." });
+    next(err);
   }
 });
 
@@ -396,7 +497,7 @@ router.post(
     } catch (err) {
       return next(err);
     }
-  }
+  },
 );
 
 export default router;

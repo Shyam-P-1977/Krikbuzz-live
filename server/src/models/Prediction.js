@@ -31,6 +31,7 @@ predictionSchema.index(
   { unique: true }
 );
 predictionSchema.index({ matchId: 1, gameId: 1, innings: 1, over: 1, settled: 1 });
+predictionSchema.index({ matchId: 1, userId: 1, settled: 1, settledAt: -1, _id: -1 });
 
 const Prediction = mongoose.model("Prediction", predictionSchema);
 

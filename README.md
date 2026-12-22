@@ -13,6 +13,16 @@ Open [Krikbuzz](http://localhost:5000). Setup installs the dependencies, builds 
 
 ## Explore the project
 
+Open the [live match centre](http://localhost:5000/#/match/demo) to follow the five-over simulation. The header theme button follows your system preference on first visit and stores a manual choice in `krikbuzz_theme`. Stadium sound and vibration start off. Enable them on the match page for sixes and wickets on supported devices. The countdown assumes the default two-second simulator interval.
+
+### Live broadcast
+
+- The partnership counts team runs including extras and legal balls since the last wicket in the current innings. The win estimate compares projected runs with a baseline of 1.75 runs per legal ball or the chase target. Wickets reduce projected scoring and the split becomes more decisive as balls run out. This is an illustrative heuristic. No betting or external prediction data is used.
+- Predictions earn 10 points for an exact bucket and 3 for an adjacent one. Streaks count consecutive exact settled picks across games. Earn badges for an exact call, three exact calls in a row or a correct 11+ call. The leaderboard includes `fanStats` for the signed-in fan. Settlements trigger a reward across tabs.
+- Read the live poll with `GET /api/matches/:id/poll`. A signed-in fan can submit `{gameId, team}` once per game via `POST /api/matches/:id/poll` using MUM or BLR. The public WebSocket `poll` event carries match and game IDs, totals and team counts. Individual votes stay private.
+- Ask shows the latest wicket or highest-scoring over, the highest scoring of overs four and five, and clickable batting, bowling and over figures from recorded deliveries. Optional Gemini support chooses between factual commentary lines or identifies a question topic. All score facts come from the server.
+- After building, run `npm run test:broadcast` from the project root. This additional test uses two Chrome sessions and a separate temporary localhost MongoDB database.
+
 - Open the T5 simulation for live commentary, scores, over-by-over charts, predictions, chat and match questions. The server streams a simulated game. There is no external live score feed.
 - Open Results for 25 international scorecards with interactive delivery replays. Press Replay, scrub through deliveries, change the speed or jump to the chase. Rankings are calculated from this archive.
 - Use Search or Ctrl+K to find teams, players, stories and matches. Bookmarks are saved in this browser. Scheduled fixtures include calendar downloads.
@@ -117,7 +127,7 @@ node tests/mobile-ui.mjs
 5. The React client also tracks `lastSeqRef` and deduplicates by `seq`, guaranteeing zero gaps and zero duplicates.
 
 ### AI Grounding & Non-Blocking Commentary
-- **Ball Commentary:** After persisting and broadcasting `{ type: "ball", seq }`, the simulator invokes `generateBallCommentary(ball)` asynchronously with only that delivery's recorded fields. When Gemini responds (or falls back locally), `Ball.commentary` is updated and `{ type: "commentary", seq, commentary }` is broadcast—so slow AI never delays live deliveries.
+- **Ball Commentary** runs after persistence and broadcast of each delivery. The simulator invokes `generateBallCommentary(ball)` asynchronously with the recorded delivery. Once a line is selected, it updates `Ball.commentary` and broadcasts `{ type: "commentary", seq, commentary }` without delaying the next delivery.
 - **Ask the Match:** `computeMatchStatsFromBalls()` aggregates batter totals, top scorers (including exact ties), bowler figures, and per-over totals directly from MongoDB `Ball` records. Out-of-scope queries (weather, umpires, external history) are refused cleanly, and top-scorer tie answers always include every tied batter and run total.
 
 ### Likely Bottlenecks at 100,000 Concurrent Fans
