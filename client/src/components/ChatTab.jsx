@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from "react";
+import { postChatMessage } from "../api.js";
+
+const QUICK_CHEERS = [
+  "What a shot! 🏏",
+  "Six coming next ball! 🔥",
+  "Need a wicket now! 🎯",
+  "What a thriller! ⚡",
+];
+
+function formatLocalTime(isoDate) {
+  if (!isoDate) return "";
+  try {
+    return new Date(isoDate).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function getInitial(name) {
+  const clean = String(name || "F").trim();
+  return clean ? clean[0].toUpperCase() : "F";
+}
+
+export default function ChatTab({
+  matchId,
+  messages,
+  user,
+  draft,
+  onDraftChange,
+  onMessageCreated,
+  onOpenAuth,
+}) {
+  const listRef = useRef(null);
+  const [isScrolledUp, setIsScrolledUp] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const prevLengthRef = useRef(messages.length);
+
+  useEffect(() => {
+    const el = listRef.current;
+    const added = messages.length - prevLengthRef.current;
+    prevLengthRef.current = messages.length;
+
+    if (!el) return;
+    if (isScrolledUp) {
+      if (added > 0) {
+        setUnreadCount((c) => c + added);
+      }
+      return;
+    }
+
+    el.scrollTop = el.scrollHeight;
+  }, [messages, isScrolledUp]);
+
+  function handleScroll() {
+    const el = listRef.current;
+    if (!el) return;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const up = gap > 48;
+    setIsScrolledUp(up);
+    if (!up) {
+      setUnreadCount(0);
+    }
+  }
+
+  function jumpToLatest() {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    setIsScrolledUp(false);
+    setUnreadCount(0);
+  }
+
+  function handleQuickCheer(cheer) {
+    const current = draft.trim();
+    const next = current ? `${current} ${cheer}` : cheer;
+    onDraftChange(next.slice(0, 300));
+  }
+
+  async function handleSend(event) {
+    event.preventDefault();
+    if (!user) {
+      onOpenAuth("login");
+      return;
+    }
+
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+
+    setError("");
+    setSending(true);
+    try {
+      const res = await postChatMessage(matchId, trimmed);
+      onDraftChange("");
+      onMessageCreated(res.message);
+      setIsScrolledUp(false);
+      setUnreadCount(0);
+    } catch (err) {
+      // Keep draft intact so the fan can revise or retry after 422/429
+      setError(err.message || "Could not send message");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <section className="panel chat-panel" aria-label="Fan chat">
+      <div className="section-head">
+        <div>
+          <p className="eyebrow">Live Stadium Chat</p>
+          <h2 className="section-title">Fan Room</h2>
+        </div>
+        <span className="muted-small">5 messages per 10s · Moderated</span>
+      </div>
+
+      <div className="chat-body-wrap">
+        {messages.length === 0 ? (
+          <div className="chat-empty">
+            <p className="muted-text">
+              No messages yet for this match. Say hello to the stadium!
+            </p>
+          </div>
+        ) : (
+          <ul
+            ref={listRef}
+            onScroll={handleScroll}
+            className="chat-list"
+            aria-live="polite"
+          >
+            {messages.map((msg) => {
+              const isMe = user && msg.userId === user.id;
+              return (
+                <li
+                  key={msg._id || `${msg.userId}-${msg.createdAt}-${msg.text}`}
+                  className={`chat-item ${isMe ? "chat-item-me" : ""}`}
+                >
+                  <div className="chat-item-head">
+                    <span className="chat-sender">
+                      <span className="chat-avatar" aria-hidden="true">
+                        {getInitial(msg.userName)}
+                      </span>
+                      <span className="chat-sender-name">{msg.userName}</span>
+                      {msg.userRole === "admin" && (
+                        <span className="admin-tag">Admin</span>
+                      )}
+                    </span>
+                    <time className="chat-time" dateTime={msg.createdAt}>
+                      {formatLocalTime(msg.createdAt)}
+                    </time>
+                  </div>
+                  <p className="chat-text">{msg.text}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {isScrolledUp && (
+          <button
+            type="button"
+            className="btn-jump-latest"
+            onClick={jumpToLatest}
+          >
+            Jump to latest{unreadCount > 0 ? ` (${unreadCount})` : ""}
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      {user ? (
+        <div className="chat-composer-wrap">
+          <div className="quick-cheers" aria-label="Quick cheer presets">
+            {QUICK_CHEERS.map((cheer) => (
+              <button
+                key={cheer}
+                type="button"
+                className="cheer-chip"
+                onClick={() => handleQuickCheer(cheer)}
+              >
+                {cheer}
+              </button>
+            ))}
+          </div>
+
+          <form className="chat-composer" onSubmit={handleSend}>
+            <label htmlFor="chat-input" className="sr-only">
+              Chat message
+            </label>
+            <input
+              id="chat-input"
+              type="text"
+              className="chat-input"
+              placeholder="Cheer for your team..."
+              value={draft}
+              onChange={(e) => onDraftChange(e.target.value)}
+              maxLength={300}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary chat-send-btn"
+              disabled={sending || !draft.trim()}
+            >
+              {sending ? "Sending..." : "Send"}
+            </button>
+          </form>
+        </div>
+      ) : (
+        <div className="auth-callout compact">
+          <p>Sign in as a fan to post in live chat.</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => onOpenAuth("login")}
+          >
+            Sign In to Chat
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

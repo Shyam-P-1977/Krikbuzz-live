@@ -1,0 +1,17 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Krikbuzz Live - Full-stack real-time cricket match centre",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "npm --prefix client install && npm --prefix client run build && npm --prefix server install",
+    "start": "npm --prefix server start",
+    "test": "npm --prefix server test && npm --prefix server run test:load",
+    "setup": "node scripts/prepare-local.mjs && npm run build",
+    "test:ui": "node client/tests/mobile-ui.mjs",
+    "test:portal": "node client/tests/portal.cjs"
+  }
+}
