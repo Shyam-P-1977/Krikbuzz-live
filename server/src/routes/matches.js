@@ -12,8 +12,8 @@ import {
   getLeaderboardPayload,
   matchSimulator,
 } from "../services/simulator.js";
-import { answerMatchQuestion, moderateChatMessage } from "../services/ai.js";
-import { chatRateLimiter } from "../services/rateLimit.js";
+import { answerMatchQuestion, factCheckChatMessage, moderateChatMessage } from "../services/ai.js";
+import { chatRateLimiter, verifyRateLimiter } from "../services/rateLimit.js";
 import { realtimeBus } from "../services/pubsub.js";
 import { optionalAuth, requireAuth, requireRole } from "../middleware/auth.js";
 
@@ -28,24 +28,20 @@ function getReactionCounts(matchId) {
   return { ...reactionCountsByMatch.get(matchId) };
 }
 
+// Only the demo is interactive. Older fixture simulations may still be stored.
+router.param("id", (_req, res, next, id) => {
+  if (id !== "demo") return res.status(404).json({ error: "Match not found" });
+  next();
+});
+
 router.get("/", async (_req, res, next) => {
   try {
-    await matchSimulator.ensureDemoMatch();
-    const matches = await Match.find().sort({ updatedAt: -1 }).lean();
-
-    const snapshots = await Promise.all(
-      matches.map(async (match) => {
-        const balls = await Ball.find({
-          matchId: match.matchId,
-          gameId: match.currentGameId,
-        })
-          .sort({ seq: 1 })
-          .lean();
-        return buildMatchSnapshot(match, balls);
-      }),
-    );
-
-    res.status(200).json({ matches: snapshots });
+    const match = await matchSimulator.ensureDemoMatch();
+    const balls = await Ball.find({
+      matchId: match.matchId,
+      gameId: match.currentGameId,
+    }).sort({ seq: 1 }).lean();
+    res.status(200).json({ matches: [buildMatchSnapshot(match.toObject(), balls)] });
   } catch (err) {
     next(err);
   }
@@ -399,6 +395,64 @@ router.post("/:id/chat", requireAuth, async (req, res, next) => {
     return next(err);
   }
 });
+
+router.post(
+  "/:id/chat/:messageId/fact-check",
+  optionalAuth,
+  async (req, res, next) => {
+    try {
+      const { id: matchId, messageId } = req.params;
+      if (!/^[0-9a-f]{24}$/i.test(messageId))
+        return res.status(400).json({ error: "Invalid message ID" });
+      const filter = { _id: messageId, matchId };
+      const [match, message] = await Promise.all([
+        Match.findOne({ matchId }).lean(),
+        ChatMessage.findOne(filter).lean(),
+      ]);
+      if (!match || !message)
+        return res.status(404).json({ error: "Match or message not found" });
+      // A receipt is an immutable snapshot. A second tap never spends model quota.
+      if (message.factCheck)
+        return res.json({ messageId, factCheck: message.factCheck });
+      const slot = verifyRateLimiter.tryConsume(req.user?.id || req.ip);
+      if (!slot.allowed) {
+        res.set("Retry-After", String(slot.retryAfterSec));
+        return res
+          .status(429)
+          .json({
+            error: "Please wait a moment before checking another message.",
+          });
+      }
+      const balls = await Ball.find({ matchId, gameId: message.gameId })
+        .sort({ seq: 1 })
+        .lean();
+      const result = await factCheckChatMessage(match, balls, message.text);
+      const factCheck = {
+        ...result,
+        checkedAt: new Date(),
+        checkedAtSeq: balls.at(-1)?.seq ?? 0,
+        checkedBy: req.user?.name || "Visitor",
+      };
+      const saved = await ChatMessage.findOneAndUpdate(
+        { ...filter, factCheck: null },
+        { $set: { factCheck } },
+        { new: true, runValidators: true },
+      ).lean();
+      if (saved)
+        await realtimeBus.publish({
+          type: "chat_fact_check",
+          matchId,
+          messageId,
+          factCheck: saved.factCheck,
+        });
+      const receipt = saved ?? (await ChatMessage.findOne(filter).lean());
+      if (!receipt) return res.status(404).json({ error: "Message not found" });
+      res.json({ messageId, factCheck: receipt.factCheck });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 router.post("/:id/ask", async (req, res, next) => {
   try {

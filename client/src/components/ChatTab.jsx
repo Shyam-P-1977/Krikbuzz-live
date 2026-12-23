@@ -1,5 +1,6 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react";
-import { postChatMessage } from "../api.js";
+import { ShieldCheck, BadgeCheck, TriangleAlert, Info } from "lucide-react";
+import { postChatMessage, verifyChatMessage } from "../api.js";
 import { Stadium } from "./Common.jsx";
 import { Reactions } from "./Broadcast.jsx";
 
@@ -27,6 +28,59 @@ function getInitial(name) {
   return clean ? clean[0].toUpperCase() : "F";
 }
 
+const receiptTypes = {
+  verified: ["Verified", BadgeCheck],
+  inaccurate: ["Off", TriangleAlert],
+  unverifiable: ["Unverifiable", Info],
+};
+function Verify({ msg }) {
+  const { applyReceipt } = useContext(Stadium);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function check() {
+    setBusy(true);
+    setError("");
+    try {
+      applyReceipt(await verifyChatMessage(msg.matchId, msg._id));
+    } catch (err) {
+      setError(err.message || "Could not check this message.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const f = msg.factCheck;
+  const [label, Icon] = receiptTypes[f?.status] || [];
+  return (
+    <div className="chat-check" aria-live="polite">
+      {f ? (
+        <div className={"fact-check-receipt " + f.status}>
+          <strong>
+            <Icon size={16} />
+            {label}
+          </strong>
+          <span>{f.summary}</span>
+          <small>
+            as of seq #{f.checkedAtSeq} · Checked by {f.checkedBy}
+          </small>
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="verify-btn"
+            disabled={busy}
+            onClick={check}
+          >
+            <ShieldCheck size={16} />
+            {busy ? "Checking..." : "Verify"}
+          </button>
+          {error && <span role="alert">{error}</span>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function ChatTab({
   matchId,
   messages,
@@ -37,7 +91,14 @@ export default function ChatTab({
   onOpenAuth,
 }) {
   const listRef = useRef(null);
-  const { leaderboardData } = useContext(Stadium);
+  const { leaderboardData, match } = useContext(Stadium);
+  const completed = match.overByOver.filter((o) => o.completed).at(-1);
+  const cheers = completed
+    ? [
+        "Last over went for " + completed.runs + " runs",
+        ...QUICK_CHEERS.slice(0, 3),
+      ]
+    : QUICK_CHEERS;
   const ranks = new Map(
     leaderboardData.leaderboard.map((e) => [e.userId, e.rank]),
   );
@@ -186,6 +247,7 @@ export default function ChatTab({
                       </time>
                     </div>
                     <p className="chat-text">{msg.text}</p>
+                    <Verify msg={msg} />
                   </li>
                 );
               })}
@@ -212,7 +274,7 @@ export default function ChatTab({
         {user ? (
           <div className="chat-composer-wrap">
             <div className="quick-cheers" aria-label="Quick cheer presets">
-              {QUICK_CHEERS.map((cheer) => (
+              {cheers.map((cheer) => (
                 <button
                   key={cheer}
                   type="button"

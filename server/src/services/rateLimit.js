@@ -55,3 +55,4 @@ class SlidingWindowRateLimiter {
 }
 
 export const chatRateLimiter = new SlidingWindowRateLimiter();
+export const verifyRateLimiter = new SlidingWindowRateLimiter(10_000, 12);
