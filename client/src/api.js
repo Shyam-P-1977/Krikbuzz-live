@@ -140,3 +140,10 @@ export function sendReaction(matchId, kind) {
     body: JSON.stringify({ kind }),
   });
 }
+
+export function verifyChatMessage(id, messageId) {
+  return request(
+    `/api/matches/${encodeURIComponent(id)}/chat/${encodeURIComponent(messageId)}/fact-check`,
+    { method: "POST" },
+  );
+}

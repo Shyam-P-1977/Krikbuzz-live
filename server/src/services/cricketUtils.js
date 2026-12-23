@@ -150,6 +150,8 @@ export function computeMatchStatsFromBalls(match, balls = []) {
     const bucket = inningsMap[ball.innings];
     if (!bucket) continue;
 
+    // Historical chat can refer to a game with a different batting order.
+    if (ball.battingTeamShort) bucket.battingShort = ball.battingTeamShort;
     bucket.totalRuns += ball.runs;
     if (ball.isLegal) bucket.legalBalls += 1;
     if (ball.isWicket) bucket.wickets += 1;

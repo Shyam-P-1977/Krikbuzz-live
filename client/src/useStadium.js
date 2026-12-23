@@ -44,6 +44,11 @@ export default function useStadium() {
   const [authModalMode, setAuthModalMode] = useState(null);
 
   const fans = useFans(user, match?.currentGameId, wsStatus);
+  function applyReceipt({ messageId, factCheck }) {
+    setChatMessages((prev) =>
+      prev.map((m) => (m._id === messageId ? { ...m, factCheck } : m)),
+    );
+  }
   const { refreshLeaderboard, updatePoll } = fans;
   const effects = useEffects();
   const { playEvent } = effects;
@@ -132,24 +137,23 @@ export default function useStadium() {
       }
 
       try {
-        const [matchesRes, chatRes, reactRes] = await Promise.all([
+        const [matchesRes, reactRes] = await Promise.all([
           fetchMatches(),
-          fetchChatMessages(MATCH_ID),
           fetchReactions(MATCH_ID).catch(() => ({ counts: DEFAULT_REACTIONS })),
         ]);
 
         if (ignore) return;
-        const demoMatch =
-          matchesRes.matches?.find((m) => m.matchId === MATCH_ID) ||
-          matchesRes.matches?.[0];
-        if (demoMatch && !hasConnectedOnceRef.current) {
-          setMatch(demoMatch);
-          currentGameIdRef.current = demoMatch.currentGameId;
-          if (demoMatch.latestSeq > lastSeqRef.current) {
-            lastSeqRef.current = demoMatch.latestSeq;
+        const initialMatch = matchesRes.matches?.find(
+          (m) => m.matchId === MATCH_ID,
+        );
+        if (initialMatch && !hasConnectedOnceRef.current) {
+          setMatch(initialMatch);
+          currentGameIdRef.current = initialMatch.currentGameId;
+          if (initialMatch.latestSeq > lastSeqRef.current) {
+            lastSeqRef.current = initialMatch.latestSeq;
           }
         }
-        setChatMessages(chatRes.messages || []);
+
         if (reactRes?.counts) setReactions(reactRes.counts);
         setLoadError("");
       } catch (err) {
@@ -167,6 +171,31 @@ export default function useStadium() {
       ignore = true;
     };
   }, []);
+
+  // Refresh receipts and messages missed during an offline interval. Socket
+  // updates that arrive while the HTTP request is in flight take precedence.
+  useEffect(() => {
+    if (wsStatus !== "connected") return;
+    let active = true;
+    fetchChatMessages(MATCH_ID)
+      .then(({ messages }) => {
+        if (!active) return;
+        setChatMessages((prev) => {
+          const byId = new Map(messages.map((m) => [m._id, m]));
+          for (const m of prev)
+            if (!byId.get(m._id)?.factCheck) byId.set(m._id, m);
+          return [...byId.values()]
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+            .slice(-80);
+        });
+      })
+      .catch(() => {
+        if (active) setLoadError("Unable to load the chat history.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [wsStatus]);
 
   // Live WebSocket stream with automatic reconnect & since=<lastSeq> replay
   useEffect(() => {
@@ -324,6 +353,10 @@ export default function useStadium() {
           return;
         }
 
+        if (payload.type === "chat_fact_check") {
+          applyReceipt(payload);
+          return;
+        }
         if (payload.type === "chat" && payload.message) {
           setChatMessages((prev) => {
             if (prev.some((m) => m._id && m._id === payload.message._id)) {
@@ -486,6 +519,7 @@ export default function useStadium() {
     handleLogout,
     handleAdminAction,
     ...fans,
+    applyReceipt,
     ...effects,
     chatMessages,
     chatDraft,

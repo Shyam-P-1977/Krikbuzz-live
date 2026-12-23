@@ -91,7 +91,7 @@ export function attachWebSocketHub(httpServer) {
     });
 
     try {
-      const match = await Match.findOne({ matchId }).lean();
+      const match = matchId === "demo" ? await Match.findOne({ matchId }).lean() : null;
       if (!match) {
         sendJson(ws, { type: "error", error: `Match "${matchId}" not found` });
         clientState.replaying = false;
