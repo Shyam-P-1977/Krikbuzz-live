@@ -9,6 +9,9 @@ const PORT = Number(process.env.PORT) || 5000;
 async function startServer() {
   try {
     await connectDB();
+    const backups = process.env.KRIKBUZZ_SNAPSHOTS === "true"
+      ? await import("./services/snapshots.js") : null;
+    const restored = await backups?.restoreSnapshot();
     await realtimeBus.init();
     await matchSimulator.ensureDemoMatch();
 
@@ -20,15 +23,23 @@ async function startServer() {
       matchSimulator.startLoop();
     }
 
-    httpServer.listen(PORT, () => {
+    let backupTimer;
+    if (backups) {
+      if (!restored) void backups.saveSnapshot();
+      backupTimer = setInterval(backups.saveSnapshot, 60 * 60 * 1000);
+    }
+    httpServer.listen(PORT, "0.0.0.0", () => {
       console.log(`Server listening on http://localhost:${PORT}`);
     });
 
     const shutdown = async () => {
+      clearInterval(backupTimer);
       matchSimulator.stopLoop();
-      await wsHub.close();
+      const closed = new Promise(resolve => httpServer.close(resolve));
+      await Promise.all([wsHub.close(), closed]);
+      await backups?.saveSnapshot();
       await realtimeBus.close();
-      httpServer.close(() => process.exit(0));
+      process.exit(0);
     };
 
     process.on("SIGINT", shutdown);
