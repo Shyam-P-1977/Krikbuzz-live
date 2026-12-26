@@ -1,0 +1,368 @@
+[
+  {
+    "id": "rajkot",
+    "matchId": 151646,
+    "seriesId": 11913,
+    "series": "Sri Lanka tour of India",
+    "stage": "1st T20I",
+    "format": "T20I",
+    "start": 1797946200000,
+    "date": "2026-12-22",
+    "teams": ["SL", "IND"],
+    "names": ["Sri Lanka", "India"],
+    "phase": "result",
+    "city": "Rajkot",
+    "venue": "Niranjan Shah Stadium, Khandheri, Rajkot",
+    "source": "https://www.cricbuzz.com/live-cricket-scorecard/151646/sl-vs-ind-1st-t20i-sri-lanka-tour-of-india-2026",
+    "note": "India won by 5 wickets",
+    "winner": "IND",
+    "scores": [
+      {
+        "totalRuns": 168,
+        "wickets": 8,
+        "overs": "20",
+        "previous": []
+      },
+      {
+        "totalRuns": 169,
+        "wickets": 5,
+        "overs": "16.3",
+        "previous": []
+      }
+    ],
+    "card": {
+      "innings": [
+        {
+          "name": "Sri Lanka",
+          "runs": 168,
+          "wickets": 8,
+          "overs": "20",
+          "extras": 3,
+          "declared": false,
+          "batters": [
+            [
+              "Pathum Nissanka",
+              "c (sub)Shahbaz Ahmed b Axar Patel",
+              1,
+              5,
+              0,
+              0,
+              20
+            ],
+            ["Lahiru Udara", "c Naman Dhir b Axar Patel", 45, 34, 6, 0, 132.35],
+            ["Kusal Mendis", "c Tilak Varma b Axar Patel", 0, 2, 0, 0, 0],
+            ["Kamindu Mendis", "b Naman Dhir", 58, 26, 7, 4, 223.08],
+            [
+              "Dasun Shanaka",
+              "c Varun Chakaravarthy b Axar Patel",
+              9,
+              11,
+              1,
+              0,
+              81.82
+            ],
+            [
+              "Janith Liyanage",
+              "c Axar Patel b Varun Chakaravarthy",
+              27,
+              17,
+              0,
+              3,
+              158.82
+            ],
+            [
+              "Chamindu Wickramasinghe",
+              "c Naman Dhir b Prince Yadav",
+              10,
+              14,
+              0,
+              0,
+              71.43
+            ],
+            [
+              "Tharindu Ratnayake",
+              "run out (Tilak Varma)",
+              15,
+              11,
+              2,
+              0,
+              136.36
+            ],
+            ["Maheesh Theekshana", "not out", 0, 0, 0, 0, 0]
+          ],
+          "bowlers": [
+            ["Arshdeep Singh", "4", 0, 30, 0, 7.5],
+            ["Axar Patel", "4", 0, 26, 4, 6.5],
+            ["Varun Chakaravarthy", "4", 0, 20, 1, 5],
+            ["Prince Yadav", "4", 0, 44, 1, 11],
+            ["Shivam Dube", "1", 0, 17, 0, 17],
+            ["Naman Dhir", "1", 0, 15, 1, 15],
+            ["Abhishek Sharma", "2", 0, 13, 0, 6.5]
+          ]
+        },
+        {
+          "name": "India",
+          "runs": 169,
+          "wickets": 5,
+          "overs": "16.3",
+          "extras": 4,
+          "declared": false,
+          "batters": [
+            [
+              "Vaibhav Sooryavanshi",
+              "c Kamindu Mendis b Tharindu Ratnayake",
+              23,
+              9,
+              2,
+              2,
+              255.56
+            ],
+            [
+              "Abhishek Sharma",
+              "c Eshan Malinga b Tharindu Ratnayake",
+              48,
+              19,
+              4,
+              4,
+              252.63
+            ],
+            [
+              "Ishan Kishan",
+              "c Maheesh Theekshana b Eshan Malinga",
+              41,
+              22,
+              5,
+              2,
+              186.36
+            ],
+            [
+              "Shreyas Iyer",
+              "c Kamindu Mendis b Dasun Shanaka",
+              2,
+              3,
+              0,
+              0,
+              66.67
+            ],
+            [
+              "Tilak Varma",
+              "c Nuwan Thushara b Maheesh Theekshana",
+              21,
+              22,
+              1,
+              0,
+              95.45
+            ],
+            ["Naman Dhir", "not out", 28, 19, 2, 1, 147.37],
+            ["Shivam Dube", "not out", 2, 5, 0, 0, 40]
+          ],
+          "bowlers": [
+            ["Nuwan Thushara", "4", 0, 31, 0, 7.8],
+            ["Maheesh Theekshana", "4", 0, 50, 1, 12.5],
+            ["Tharindu Ratnayake", "4", 0, 36, 2, 9],
+            ["Eshan Malinga", "3", 0, 36, 1, 12],
+            ["Dasun Shanaka", "1", 0, 5, 1, 5],
+            ["Kamindu Mendis", "0.3", 0, 11, 0, 22]
+          ]
+        }
+      ],
+      "player": "Axar Patel"
+    }
+  },
+  {
+    "id": "cuttack",
+    "matchId": 151657,
+    "seriesId": 11913,
+    "series": "Sri Lanka tour of India",
+    "stage": "2nd T20I",
+    "format": "T20I",
+    "start": 1798119000000,
+    "date": "2026-12-24",
+    "teams": ["IND", "SL"],
+    "names": ["India", "Sri Lanka"],
+    "phase": "result",
+    "city": "Cuttack",
+    "venue": "Barabati Stadium, Cuttack",
+    "source": "https://www.cricbuzz.com/live-cricket-scorecard/151657/ind-vs-sl-2nd-t20i-sri-lanka-tour-of-india-2026",
+    "note": "India won by 30 runs",
+    "winner": "IND",
+    "scores": [
+      {
+        "totalRuns": 191,
+        "wickets": 8,
+        "overs": "20",
+        "previous": []
+      },
+      {
+        "totalRuns": 161,
+        "wickets": 7,
+        "overs": "20",
+        "previous": []
+      }
+    ],
+    "card": {
+      "innings": [
+        {
+          "name": "India",
+          "runs": 191,
+          "wickets": 8,
+          "overs": "20",
+          "extras": 8,
+          "declared": false,
+          "batters": [
+            [
+              "Vaibhav Sooryavanshi",
+              "c Sineth Jayawardena b Tharindu Ratnayake",
+              26,
+              11,
+              3,
+              2,
+              236.36
+            ],
+            [
+              "Abhishek Sharma",
+              "c Kusal Mendis b Dushmantha Chameera",
+              2,
+              5,
+              0,
+              0,
+              40
+            ],
+            [
+              "Ishan Kishan",
+              "c Sineth Jayawardena b Dasun Shanaka",
+              82,
+              54,
+              7,
+              2,
+              151.85
+            ],
+            [
+              "Shreyas Iyer",
+              "c Nuwan Thushara b Dushmantha Chameera",
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              "Tilak Varma",
+              "c (sub)Chamindu Wickramasinghe b Tharindu Ratnayake",
+              30,
+              21,
+              0,
+              3,
+              142.86
+            ],
+            [
+              "Shivam Dube",
+              "c Janith Liyanage b Eshan Malinga",
+              23,
+              15,
+              0,
+              2,
+              153.33
+            ],
+            [
+              "Naman Dhir",
+              "c (sub)Chamindu Wickramasinghe b Nuwan Thushara",
+              13,
+              6,
+              0,
+              2,
+              216.67
+            ],
+            ["Axar Patel", "b Nuwan Thushara", 1, 2, 0, 0, 50],
+            ["Prince Yadav", "not out", 4, 2, 0, 0, 200],
+            ["Arshdeep Singh", "not out", 2, 2, 0, 0, 100]
+          ],
+          "bowlers": [
+            ["Nuwan Thushara", "4", 0, 31, 2, 7.8],
+            ["Dushmantha Chameera", "4", 1, 42, 2, 10.5],
+            ["Tharindu Ratnayake", "4", 0, 37, 2, 9.2],
+            ["Eshan Malinga", "4", 0, 32, 1, 8],
+            ["Vijayakanth Viyaskanth", "1", 0, 10, 0, 10],
+            ["Dasun Shanaka", "3", 0, 37, 1, 12.3]
+          ]
+        },
+        {
+          "name": "Sri Lanka",
+          "runs": 161,
+          "wickets": 7,
+          "overs": "20",
+          "extras": 7,
+          "declared": false,
+          "batters": [
+            ["Lahiru Udara", "c Naman Dhir b Prince Yadav", 1, 3, 0, 0, 33.33],
+            ["Sineth Jayawardena", "lbw b Arshdeep Singh", 19, 7, 1, 2, 271.43],
+            [
+              "Kusal Mendis",
+              "c Varun Chakaravarthy b Arshdeep Singh",
+              4,
+              5,
+              0,
+              0,
+              80
+            ],
+            [
+              "Kamindu Mendis",
+              "c Arshdeep Singh b Naman Dhir",
+              36,
+              32,
+              4,
+              1,
+              112.5
+            ],
+            ["Janith Liyanage", "run out (Tilak Varma)", 0, 1, 0, 0, 0],
+            [
+              "Dasun Shanaka",
+              "c Shreyas Iyer b Shivam Dube",
+              25,
+              20,
+              4,
+              0,
+              125
+            ],
+            ["Tharindu Ratnayake", "not out", 50, 32, 1, 5, 156.25],
+            [
+              "Vijayakanth Viyaskanth",
+              "c Tilak Varma b Shivam Dube",
+              12,
+              12,
+              1,
+              0,
+              100
+            ],
+            ["Dushmantha Chameera", "not out", 7, 8, 1, 0, 87.5]
+          ],
+          "bowlers": [
+            ["Arshdeep Singh", "4", 0, 26, 2, 6.5],
+            ["Prince Yadav", "4", 0, 27, 1, 6.8],
+            ["Varun Chakaravarthy", "4", 0, 34, 0, 8.5],
+            ["Axar Patel", "2", 0, 24, 0, 12],
+            ["Shivam Dube", "4", 0, 37, 2, 9.2],
+            ["Naman Dhir", "2", 0, 12, 1, 6]
+          ]
+        }
+      ],
+      "player": "Ishan Kishan"
+    }
+  },
+  {
+    "id": "pune",
+    "matchId": 151668,
+    "seriesId": 11913,
+    "series": "Sri Lanka tour of India",
+    "stage": "3rd T20I",
+    "format": "T20I",
+    "start": 1798378200000,
+    "date": "2026-12-27",
+    "teams": ["IND", "SL"],
+    "names": ["India", "Sri Lanka"],
+    "phase": "upcoming",
+    "city": "Pune",
+    "venue": "Maharashtra Cricket Association Stadium, Pune",
+    "source": "https://www.cricbuzz.com/live-cricket-scorecard/151668/ind-vs-sl-3rd-t20i-sri-lanka-tour-of-india-2026"
+  }
+]

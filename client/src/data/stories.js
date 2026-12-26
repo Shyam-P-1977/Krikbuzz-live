@@ -2,6 +2,31 @@ import { sources } from "./archive.js";
 
 export const stories = [
   {
+    id: "cuttack-series-win",
+    image: "india",
+    category: "Match report",
+    date: "2026-12-24",
+    title: "Kishan’s 82 seals the T20I series for India",
+    match: "cuttack",
+    paragraphs: [
+      "Ishan Kishan scored 82 off 54 balls in Cuttack as India beat Sri Lanka by 30 runs to take a 2–0 lead with one game left.",
+      "India lost Abhishek Sharma for two and Shreyas Iyer without scoring. Kishan held the innings together, with Tilak Varma adding 30 and Shivam Dube contributing 23 as India reached 191 for eight.",
+      "Sri Lanka finished on 161 for seven. Arshdeep Singh took two for 26 and Dube picked up two more wickets. The teams meet again in Pune on 27 December.",
+    ],
+  },
+  {
+    id: "rajkot-axar",
+    image: "ground",
+    category: "Match report",
+    date: "2026-12-22",
+    title: "Axar takes four as India chase down 169 in Rajkot",
+    match: "rajkot",
+    paragraphs: [
+      "India opened the T20I series with a five-wicket win. Abhishek Sharma hit 48 from 19 balls and Ishan Kishan made 41 from 22 as India reached 169 for five with 21 balls to spare.",
+      "Earlier, Kamindu Mendis struck 58 off 26 balls for Sri Lanka. Axar Patel dismissed four batters for 26 runs to keep the visitors to 168 for eight.",
+    ],
+  },
+  {
     id: "gill-kohli",
     image: "india",
     category: "Match report",

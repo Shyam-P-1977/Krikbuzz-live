@@ -1,4 +1,5 @@
 import fixtures from "./fixtures.json" with { type: "json" };
+import t20s from "./indiaSriLanka.json" with { type: "json" };
 
 export const teams = {
   IND: "India",
@@ -26,10 +27,11 @@ export function prettyDate(date, year = false) {
 export const overs = (n) => Math.floor(n / 6) + "." + (n % 6);
 export const rate = (runs, balls, factor = 6) =>
   balls ? ((runs * factor) / balls).toFixed(2) : "0.00";
-export const title = (m) => m.teams.map((t) => teams[t]).join(" vs ");
+export const title = (m) =>
+  (m.names || m.teams.map((t) => teams[t] || t)).join(" vs ");
 const ordinal = (n) => n + (["", "st", "nd", "rd"][n] || "th");
 export const stage = (m) => m.stage || ordinal(m.number) + " " + m.format;
-export const result = (m) => teams[m.winner] + " won by " + m.margin;
+export const result = (m) => m.note || teams[m.winner] + " won by " + m.margin;
 
 export const sources = {
   india:
@@ -39,55 +41,43 @@ export const sources = {
     "https://www.icc-cricket.com/tournaments/world-test-championship/news/state-of-play-as-the-icc-world-test-championship-2025-27-resumes",
 };
 
-function scheduled(id, number, date, city, ground, tour) {
-  const india = tour === "india";
-  const start = new Date(
-    date + (india ? "T19:00:00+05:30" : "T10:30:00+11:00"),
-  );
+const clock = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+export function timed(game) {
+  const start = new Date(game.start);
+  return { ...game, start, time: clock.format(start) + " IST" };
+}
+function scheduled(id, number, date, city, ground, matchId) {
+  const start = new Date(date + "T10:30:00+11:00");
   return {
     id,
     number,
     date,
     city,
     venue: ground + ", " + city,
-    source: sources[tour],
-    teams: india ? ["IND", "SL"] : ["AUS", "NZ"],
-    series: india ? "Sri Lanka tour of India" : "New Zealand tour of Australia",
-    format: india ? "T20I" : "Test",
+    matchId,
+    seriesId: 11858,
+    phase: "upcoming",
+    source: sources.australia,
+    teams: ["AUS", "NZ"],
+    series: "New Zealand tour of Australia",
+    format: "Test",
     start,
-    time:
-      start.toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata",
-      }) + " IST",
+    time: clock.format(start) + " IST",
   };
 }
 export const schedule = [
-  scheduled(
-    "rajkot",
-    1,
-    "2026-12-22",
-    "Rajkot",
-    "Niranjan Shah Stadium",
-    "india",
-  ),
-  scheduled("cuttack", 2, "2026-12-24", "Cuttack", "Barabati Stadium", "india"),
+  ...t20s.filter((m) => m.phase === "upcoming").map(timed),
   scheduled(
     "melbourne",
     3,
     "2026-12-26",
     "Melbourne",
     "Melbourne Cricket Ground",
-    "australia",
-  ),
-  scheduled(
-    "pune",
-    3,
-    "2026-12-27",
-    "Pune",
-    "Maharashtra Cricket Association Stadium",
-    "india",
+    151239,
   ),
   scheduled(
     "sydney",
@@ -95,7 +85,7 @@ export const schedule = [
     "2027-01-04",
     "Sydney",
     "Sydney Cricket Ground",
-    "australia",
+    151250,
   ),
 ];
 export const isFuture = (m) => m.start > new Date();
@@ -214,7 +204,11 @@ export const results = fixtures.map((m) => ({
     inningsStats(unpackInnings(rows, m.players, i + 1)),
   ),
 }));
-export const games = [...schedule, ...results];
+export const games = [
+  ...schedule,
+  ...t20s.filter((m) => m.phase === "result").map(timed),
+  ...results,
+];
 export const byId = Object.fromEntries(games.map((m) => [m.id, m]));
 export const series = [...new Set(games.map((m) => m.series))];
 export const teamGames = (code) => games.filter((m) => m.teams.includes(code));

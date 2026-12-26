@@ -1,6 +1,14 @@
 import { createContext, useContext } from "react";
-import { ArrowRight, Bookmark, ChevronRight } from "lucide-react";
-import { teams, isFuture, prettyDate, result, stage } from "../data/archive.js";
+import {
+  ArrowRight,
+  Bookmark,
+  ChevronRight,
+  ExternalLink,
+  RefreshCw,
+} from "lucide-react";
+import { useCricket } from "../useCricket.js";
+import { age } from "../data/cricket.js";
+import { teams, prettyDate, result, stage } from "../data/archive.js";
 import ind from "flag-icons/flags/4x3/in.svg";
 import au from "flag-icons/flags/4x3/au.svg";
 import eng from "flag-icons/flags/4x3/gb-eng.svg";
@@ -9,6 +17,10 @@ import sa from "flag-icons/flags/4x3/za.svg";
 import pk from "flag-icons/flags/4x3/pk.svg";
 import sl from "flag-icons/flags/4x3/lk.svg";
 import ban from "flag-icons/flags/4x3/bd.svg";
+import zim from "flag-icons/flags/4x3/zw.svg";
+import afg from "flag-icons/flags/4x3/af.svg";
+import ire from "flag-icons/flags/4x3/ie.svg";
+import nep from "flag-icons/flags/4x3/np.svg";
 
 const flags = {
   IND: ind,
@@ -19,6 +31,10 @@ const flags = {
   PAK: pk,
   SL: sl,
   BAN: ban,
+  ZIM: zim,
+  AFG: afg,
+  IRE: ire,
+  NEP: nep,
 };
 export const Stadium = createContext(null);
 export const Library = createContext(null);
@@ -30,6 +46,12 @@ export function Flag({ code }) {
     return (
       <span className="flag wi" aria-hidden>
         WI
+      </span>
+    );
+  if (!["MUM", "BLR"].includes(code))
+    return (
+      <span className="flag initials" aria-hidden>
+        {code.slice(0, 3)}
       </span>
     );
   const mum = code === "MUM";
@@ -95,10 +117,11 @@ export function Score({ inn }) {
   return (
     <span className="figures">
       <strong>
+        {inn.previous?.length > 0 && inn.previous.join(" & ") + " & "}
         {inn.totalRuns}
         {inn.wickets < 10 ? "/" + inn.wickets : ""}
       </strong>
-      <small>({inn.overs})</small>
+      {inn.overs != null && <small>({inn.overs})</small>}
     </span>
   );
 }
@@ -125,7 +148,7 @@ export function matchNote(m) {
 export function MatchCard({ game }) {
   const { match, wsStatus } = useContext(Stadium);
   const demo = !game;
-  const scheduled = game?.start;
+  const scheduled = game?.phase === "upcoming";
   const status = demo
     ? wsStatus !== "connected"
       ? "offline"
@@ -134,11 +157,7 @@ export function MatchCard({ game }) {
         : match?.status === "paused"
           ? "paused"
           : "live"
-    : scheduled
-      ? isFuture(game)
-        ? "upcoming"
-        : "scheduled"
-      : "result";
+    : game.phase || "result";
   const head = demo
     ? "T5 League • Simulation"
     : stage(game) + " • " + game.city;
@@ -154,9 +173,11 @@ export function MatchCard({ game }) {
     ? match
       ? matchNote(match)
       : "Open the match centre"
-    : scheduled
-      ? prettyDate(game.date) + ", " + game.time
-      : result(game);
+    : status === "pending"
+      ? "Awaiting update"
+      : scheduled
+        ? prettyDate(game.date) + ", " + game.time
+        : result(game);
   return (
     <a
       className={"score-tile panel " + status}
@@ -168,9 +189,13 @@ export function MatchCard({ game }) {
       </div>
       <div className="tile-body">
         {codes.map((code, i) => (
-          <div className="team-line" key={code}>
+          <div className="team-line" key={i}>
             <Flag code={code} />
-            <b>{demo ? teams[code].split(" ")[0] : teams[code]}</b>
+            <b>
+              {demo
+                ? teams[code].split(" ")[0]
+                : game.names?.[i] || teams[code] || code}
+            </b>
             {demo && match?.innings === i + 1 && status === "live" && (
               <svg
                 width="14"
@@ -218,20 +243,75 @@ export function Filters({ items, value, onChange, label }) {
   );
 }
 
+export function StoryImage({ story, hero = false }) {
+  const fallback = "/images/" + story.image + ".webp";
+  return (
+    <img
+      src={story.thumbnail || fallback}
+      alt=""
+      referrerPolicy="no-referrer"
+      fetchPriority={hero ? "high" : "auto"}
+      loading={hero ? "eager" : "lazy"}
+      onError={(event) => {
+        if (event.currentTarget.getAttribute("src") !== fallback)
+          event.currentTarget.src = fallback;
+      }}
+    />
+  );
+}
+
 export function StoryRow({ story, full = false }) {
   return (
-    <a
-      className={"story-row" + (full ? " full" : "")}
-      href={"#/news/" + story.id}
+    <div className={"story-row" + (full ? " full" : "")}>
+      <a
+        className="story-open"
+        href={story.publisher ? story.source : "#/news/" + story.id}
+        target={story.publisher ? "_blank" : undefined}
+        rel="noreferrer"
+      >
+        <StoryImage story={story} />
+        <div>
+          <h3>{story.title}</h3>
+          <p className="meta">
+            <span>{story.publisher || story.category}</span> ·{" "}
+            {story.published ? age(story.published) : prettyDate(story.date)}
+            {story.publisher && <ExternalLink size={12} />}
+          </p>
+          {full && story.paragraphs && <p>{story.paragraphs[0]}</p>}
+        </div>
+      </a>
+      {story.publisher && full && <SaveButton id={story.id} />}
+    </div>
+  );
+}
+
+export function FeedStatus({ type = "scores" }) {
+  const { refresh, [type]: feed } = useCricket();
+  const updated = feed.response?.updated;
+  const stale =
+    feed.error ||
+    (updated && Date.now() - updated > (type === "scores" ? 180000 : 1200000));
+  return (
+    <button
+      className={"feed-status" + (stale ? " stale" : "")}
+      onClick={refresh}
+      aria-label="Refresh cricket updates"
+      title="Refresh scores and news"
     >
-      <img src={"/images/" + story.image + ".webp"} alt="" />
-      <div>
-        <h3>{story.title}</h3>
-        <p className="meta">
-          <span>{story.category}</span> · {prettyDate(story.date)}
-        </p>
-        {full && <p>{story.paragraphs[0]}</p>}
-      </div>
-    </a>
+      <RefreshCw size={14} />
+      {stale
+        ? updated
+          ? "Last update · " + age(updated)
+          : "Feed unavailable · Retry"
+        : updated
+          ? "Updated " +
+            new Date(updated).toLocaleTimeString("en-GB", {
+              timeZone: "Asia/Kolkata",
+              hour: "2-digit",
+              minute: "2-digit",
+            }) +
+            " IST"
+          : "Updating…"}
+    </button>
   );
 }

@@ -8,23 +8,20 @@ import {
   MapPin,
 } from "lucide-react";
 import {
-  byId,
-  games,
-  isFuture,
   prettyDate,
   rate,
   results,
-  schedule,
-  series,
   squad,
   stage,
   teamGames,
   teams,
   title,
 } from "../data/archive.js";
-import { stories } from "../data/stories.js";
+import { useCricket } from "../useCricket.js";
+import { ScoreSummary, Scorecard, SeriesSpotlight } from "./Coverage.jsx";
 import {
   Empty,
+  FeedStatus,
   Filters,
   Flag,
   Library,
@@ -47,23 +44,24 @@ export function Back({ path = "", children = "Home" }) {
 function GameList({ list, demo, dated = false }) {
   return (
     <div className="match-list">
-      {demo && <MatchCard />}
       {list.map((m) => (
         <div key={m.id}>
           {dated && <h3 className="date">{prettyDate(m.date, true)}</h3>}
           <MatchCard game={m} />
         </div>
       ))}
+      {demo && <MatchCard />}
       {!demo && !list.length && <Empty>No matches in this selection.</Empty>}
     </div>
   );
 }
 
 export function Scores({ section, calendar }) {
+  const { games, schedule, results, live, teams } = useCricket();
   const [format, setFormat] = useState("All formats");
   const [filter, setFilter] = useState("");
   const view = calendar ? "upcoming" : section || "all";
-  const all = { all: games, live: [], upcoming: schedule, results };
+  const all = { all: games, live, upcoming: schedule, results };
   const formats = [
     "All formats",
     ...new Set((all[view] || []).map((m) => m.format)),
@@ -74,12 +72,15 @@ export function Scores({ section, calendar }) {
       (!filter || m.teams.includes(filter)),
   );
   const demo =
-    ["live", "all"].includes(view) &&
+    view === "all" &&
     format === formats[0] &&
     (!filter || ["BLR", "MUM"].includes(filter));
   return (
     <div className="stack page">
-      <h1>{calendar ? "Cricket Schedule" : "Cricket Scores"}</h1>
+      <div className="section-head feed-head">
+        <h1>{calendar ? "Cricket Schedule" : "Cricket Scores"}</h1>
+        <FeedStatus type={calendar ? "fixtures" : "scores"} />
+      </div>
       <div className="view-tabs">
         {["All", "Live", "Upcoming", "Results"].map((k) => (
           <a
@@ -93,48 +94,39 @@ export function Scores({ section, calendar }) {
           </a>
         ))}
       </div>
-      {view !== "live" && (
-        <div className="control-row">
-          <Filters
-            label="Match format"
-            items={formats}
-            value={format}
-            onChange={setFormat}
-          />
-          <select
-            aria-label="Filter by team"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="">All teams</option>
-            {Object.entries(teams)
-              .filter(
-                ([code]) =>
-                  view === "all" ||
-                  all[view]?.some((g) => g.teams.includes(code)),
-              )
-              .map(([code, name]) => (
-                <option value={code} key={code}>
-                  {name}
-                </option>
-              ))}
-          </select>
-        </div>
-      )}
+      <div className="control-row">
+        <Filters
+          label="Match format"
+          items={formats}
+          value={format}
+          onChange={setFormat}
+        />
+        <select
+          aria-label="Filter by team"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="">All teams</option>
+          {Object.entries(teams)
+            .filter(
+              ([code]) =>
+                view === "all" ||
+                all[view]?.some((g) => g.teams.includes(code)),
+            )
+            .map(([code, name]) => (
+              <option value={code} key={code}>
+                {name}
+              </option>
+            ))}
+        </select>
+      </div>
       <GameList list={filtered} demo={demo} dated={view !== "live"} />
-      {view === "live" ? (
-        <>
-          <p className="muted-text">
-            The T5 simulation delivers a ball every two seconds. Play along in
-            the match centre.
-          </p>
-          <SeeAll href="#/scores/results">Explore international replays</SeeAll>
-        </>
-      ) : (
-        <p className="muted-text">
-          Selected fixtures and archived results. All start times are in Indian
-          Standard Time.
-        </p>
+      <p className="muted-text">
+        Scores via Cricbuzz · Times in IST · Live scores refresh every 45
+        seconds while this tab is open. Updates can be delayed.
+      </p>
+      {view === "live" && (
+        <SeeAll href="#/match/demo">Play the T5 simulation</SeeAll>
       )}
     </div>
   );
@@ -170,9 +162,16 @@ function downloadFixture(game) {
 }
 
 export function Fixture({ game }) {
+  const { games } = useCricket();
+  const scheduled = game.phase === "upcoming";
   return (
     <div className="page stack">
-      <Back path="schedule">Schedule</Back>
+      <div className="section-head feed-head">
+        <Back path={scheduled ? "schedule" : "scores"}>
+          {scheduled ? "Schedule" : "All scores"}
+        </Back>
+        <FeedStatus />
+      </div>
       <div className="panel detail">
         <a
           className="eyebrow"
@@ -189,13 +188,9 @@ export function Fixture({ game }) {
         <h2>
           {prettyDate(game.date, true)} · {game.time}
         </h2>
-        <p>
-          {isFuture(game)
-            ? "Scheduled start"
-            : "Scheduled date has passed. Check the source for the result."}
-        </p>
+        {scheduled ? <p>Scheduled start</p> : <ScoreSummary game={game} />}
         <div className="inline-actions">
-          {isFuture(game) && (
+          {scheduled && (
             <button
               className="btn btn-primary"
               onClick={() => downloadFixture(game)}
@@ -210,11 +205,12 @@ export function Fixture({ game }) {
             target="_blank"
             rel="noreferrer"
           >
-            Official schedule
+            {scheduled ? "Match source" : "Source scorecard"}
             <ExternalLink size={15} />
           </a>
         </div>
       </div>
+      {!scheduled && <Scorecard game={game} />}
       <h2>More in this series</h2>
       <GameList
         list={games.filter((m) => m.series === game.series && m.id !== game.id)}
@@ -225,10 +221,11 @@ export function Fixture({ game }) {
 }
 
 export function News({ id }) {
+  const { stories, byId } = useCricket();
   const { saved } = useContext(Library);
   const [category, select] = useState(id === "saved" ? "Saved" : "All news");
   const [copied, setCopied] = useState("");
-  const story = stories.find((s) => s.id === id);
+  const story = stories.find((s) => s.id === id && !s.publisher);
   if (!story) {
     const list = stories.filter(
       (s) =>
@@ -238,7 +235,10 @@ export function News({ id }) {
     );
     return (
       <div className="page stack">
-        <h1>Cricket News</h1>
+        <div className="section-head feed-head">
+          <h1>Cricket News</h1>
+          <FeedStatus type="news" />
+        </div>
         <Filters
           label="News category"
           items={[
@@ -322,36 +322,43 @@ export function News({ id }) {
 }
 
 export function Series({ name }) {
-  const list = games.filter((m) => m.series === name);
+  const { games, series } = useCricket();
+  const list = games
+    .filter((m) => m.series === name)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const formats = [...new Set(list.map((m) => m.format))];
+  const { series: featuredSeries } = games.find((g) => g.id === "pune");
   if (!list.length)
     return (
       <div className="page stack">
         <h1>Cricket Series</h1>
         <div className="directory">
-          {series.map((s) => {
-            const matches = games.filter((m) => m.series === s);
-            return (
-              <a
-                className="panel directory-link"
-                key={s}
-                href={"#/series/" + encodeURIComponent(s)}
-              >
-                <div>
-                  <div className="inline-actions">
-                    {matches[0].teams.map((c) => (
-                      <Flag key={c} code={c} />
-                    ))}
+          {[featuredSeries, ...series.filter((s) => s !== featuredSeries)].map(
+            (s) => {
+              const matches = games.filter((m) => m.series === s);
+              return (
+                <a
+                  className="panel directory-link"
+                  key={s}
+                  href={"#/series/" + encodeURIComponent(s)}
+                >
+                  <div>
+                    <div className="inline-actions">
+                      {matches[0].teams.map((c, i) => (
+                        <Flag key={i} code={c} />
+                      ))}
+                    </div>
+                    <h3>{s}</h3>
+                    <p>
+                      {matches[0].date.slice(0, 4)} · {matches.length}{" "}
+                      {matches.length === 1 ? "match" : "matches"}
+                    </p>
                   </div>
-                  <h3>{s}</h3>
-                  <p>
-                    {matches[0].date.slice(0, 4)} · {matches.length}{" "}
-                    {matches.length === 1 ? "match" : "matches"}
-                  </p>
-                </div>
-                <ChevronRight size={19} />
-              </a>
-            );
-          })}
+                  <ChevronRight size={19} />
+                </a>
+              );
+            },
+          )}
         </div>
       </div>
     );
@@ -359,7 +366,18 @@ export function Series({ name }) {
     <div className="page stack">
       <Back path="series">All series</Back>
       <h1>{name}</h1>
-      <GameList list={list} dated />
+      {name === featuredSeries && (
+        <SeriesSpotlight
+          series={name}
+          matches={list.filter((m) => m.format === "T20I")}
+        />
+      )}
+      {formats.reverse().map((format) => (
+        <section className="stack" key={format}>
+          <h2>{format}</h2>
+          <GameList list={list.filter((m) => m.format === format)} dated />
+        </section>
+      ))}
       {list.some((m) => m.winner) && (
         <RankingTable list={list.filter((m) => m.winner)} />
       )}
@@ -368,6 +386,7 @@ export function Series({ name }) {
 }
 
 export function Teams({ code, player }) {
+  const { teams, games } = useCricket();
   const { match } = useContext(Stadium);
   if (!teams[code])
     return (
@@ -424,7 +443,11 @@ export function Teams({ code, player }) {
         </div>
       )}
       <h2>Matches</h2>
-      <GameList list={teamGames(code)} demo={demo} dated />
+      <GameList
+        list={games.filter((g) => g.teams.includes(code))}
+        demo={demo}
+        dated
+      />
     </div>
   );
 }
@@ -441,7 +464,7 @@ function PlayerStats({ code, player, match, demo }) {
           scores: [match.innings1, match.innings2],
         },
       ]
-    : teamGames(code).filter((m) => m.scores && m.players.includes(player));
+    : teamGames(code).filter((m) => m.innings && m.players.includes(player));
   return (
     <div className="player-history">
       <h3>{player}</h3>
@@ -467,9 +490,11 @@ function PlayerStats({ code, player, match, demo }) {
 }
 
 function RankingTable({ list }) {
+  const { teams } = useCricket();
   const [view, select] = useState("Teams");
+  const included = view === "Teams" ? list : list.filter((m) => m.innings);
   const table = {};
-  list.forEach((m) =>
+  included.forEach((m) =>
     m.teams.forEach((code, i) => {
       if (view === "Teams") {
         const row = (table[code] ||= {
@@ -508,13 +533,17 @@ function RankingTable({ list }) {
     <section className="panel detail">
       <Filters
         label="Ranking type"
-        items={["Teams", "Batting", "Bowling"]}
+        items={
+          list.some((m) => m.innings)
+            ? ["Teams", "Batting", "Bowling"]
+            : ["Teams"]
+        }
         value={view}
         onChange={select}
       />
       <p>
-        Based on {list.length} archived{" "}
-        {list.length === 1 ? "match" : "matches"}. Ties favour fewer
+        Based on {included.length} {view !== "Teams" && "archived "}
+        {included.length === 1 ? "match" : "matches"}. Ties favour fewer
         appearances.
       </p>
       <table className="score-table ranks">

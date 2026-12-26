@@ -13,8 +13,8 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { games, series, squad, stage, teams, title } from "../data/archive.js";
-import { stories } from "../data/stories.js";
+import { squad, stage, title } from "../data/archive.js";
+import { useCricket } from "../useCricket.js";
 import { Brand, Flag, Library, Stadium } from "./Common.jsx";
 
 const nav = [
@@ -27,7 +27,7 @@ const nav = [
   ["rankings", "Rankings"],
   ["match/demo", "Match Centre"],
 ];
-const searchData = [
+const searchData = ({ games, series, teams, stories }) => [
   {
     label: "Mumbai Mavericks vs Bengaluru Strikers",
     detail: "Live simulation",
@@ -43,6 +43,7 @@ const searchData = [
     label: s.title,
     detail: "News",
     path: "news/" + s.id,
+    external: s.publisher && s.source,
   })),
   ...series.map((s) => ({
     label: s,
@@ -51,8 +52,8 @@ const searchData = [
   })),
   ...games.map((m) => ({
     label: title(m) + " · " + stage(m),
-    tags: m.teams.join(" ") + " " + m.city,
-    detail: m.city,
+    tags: m.teams.join(" ") + " " + m.city + " " + m.series + " " + m.date,
+    detail: m.city + " · " + m.date,
     path: "match/" + m.id,
   })),
   ...Object.keys(teams).flatMap((code) =>
@@ -68,7 +69,7 @@ function SearchBox({ close }) {
   const [query, setQuery] = useState("");
   const dialog = useRef(null);
   const words = query.toLowerCase().trim().split(/\s+/);
-  const hits = searchData
+  const hits = searchData(useCricket())
     .filter((item) =>
       words.every((w) =>
         (item.label + " " + (item.tags || "")).toLowerCase().includes(w),
@@ -95,7 +96,9 @@ function SearchBox({ close }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (hits.length) {
-              location.hash = "/" + hits[0].path;
+              if (hits[0].external)
+                window.open(hits[0].external, "_blank", "noopener,noreferrer");
+              else location.hash = "/" + hits[0].path;
               close();
             }
           }}
@@ -117,7 +120,13 @@ function SearchBox({ close }) {
             {query.trim() ? "Search results" : "Quick links"}
           </h3>
           {hits.map((hit) => (
-            <a key={hit.path} href={"#/" + hit.path} onClick={close}>
+            <a
+              key={hit.path}
+              href={hit.external || "#/" + hit.path}
+              target={hit.external ? "_blank" : undefined}
+              rel="noreferrer"
+              onClick={close}
+            >
               <span>{hit.label}</span>
               <small>{hit.detail}</small>
             </a>
@@ -132,6 +141,7 @@ function SearchBox({ close }) {
 }
 
 export default function Header({ page, theme, toggleTheme }) {
+  const { teams, series } = useCricket();
   const {
     user,
     setAuthModalMode,

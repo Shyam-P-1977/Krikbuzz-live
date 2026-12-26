@@ -11,21 +11,18 @@ import {
   Sparkles,
   Zap,
 } from "lucide-react";
-import { byId, prettyDate, stage, title } from "../data/archive.js";
-import { stories } from "../data/stories.js";
-import { MatchCard, SaveButton, SeeAll, Stadium, StoryRow } from "./Common.jsx";
-
-const featured = [
-  null,
-  "1529237",
-  "melbourne",
-  "1525667",
-  "rajkot",
-  "1543894",
-  "1528710",
-  "cuttack",
-];
-const highlights = [stories[0], stories[1], stories[3], stories[4]];
+import { prettyDate, stage, title } from "../data/archive.js";
+import { useCricket } from "../useCricket.js";
+import {
+  FeedStatus,
+  MatchCard,
+  SaveButton,
+  SeeAll,
+  Stadium,
+  StoryImage,
+  StoryRow,
+} from "./Common.jsx";
+import { SeriesSpotlight } from "./Coverage.jsx";
 const replays = [
   ["1539434", "nz"],
   ["1550719", "pak"],
@@ -35,10 +32,11 @@ const replays = [
   ["1529236", "ball"],
 ];
 
-function Scroller({ children, name, href, cards, icon }) {
+function Scroller({ children, name, href, cards, icon, updates }) {
   const ref = useRef(null);
   function scroll(dir) {
     const rail = ref.current;
+    if (!rail.children[1]) return;
     const step = rail.children[1].offsetLeft - rail.children[0].offsetLeft;
     const max = rail.scrollWidth - rail.clientWidth;
     const left =
@@ -55,6 +53,7 @@ function Scroller({ children, name, href, cards, icon }) {
         <h2>
           {icon}
           {name}
+          {updates && <FeedStatus />}
         </h2>
         <div className="shelf-buttons">
           <SeeAll href={href} />
@@ -82,6 +81,12 @@ function Scroller({ children, name, href, cards, icon }) {
 }
 
 function Hero() {
+  const { stories, byId } = useCricket();
+  const lead = stories.find((s) => s.id === "cuttack-series-win");
+  const highlights =
+    Date.now() < +byId.pune.start && byId.pune.phase === "upcoming"
+      ? [lead, ...stories.filter((s) => s !== lead).slice(0, 3)]
+      : stories.slice(0, 4);
   const [index, setIndex] = useState(0);
   const start = useRef(0);
   const story = highlights[index];
@@ -97,20 +102,23 @@ function Hero() {
         if (Math.abs(dx) > 50) change(Math.sign(dx));
       }}
     >
-      <a key={story.id} className="hero-link" href={"#/news/" + story.id}>
-        <img
-          src={"/images/" + story.image + ".webp"}
-          alt=""
-          fetchPriority="high"
-        />
+      <a
+        key={story.id}
+        className="hero-link"
+        href={story.publisher ? story.source : "#/news/" + story.id}
+        target={story.publisher ? "_blank" : undefined}
+        rel="noreferrer"
+      >
+        <StoryImage story={story} hero />
         <div className="hero-copy">
-          <span className="hero-tag">{story.category}</span>
+          <span className="hero-tag">{story.publisher || story.category}</span>
           <h1>{story.title}</h1>
           <p>
             <Clock3 size={15} />
             {prettyDate(story.date, true)}
             <span>•</span>
-            {byId[story.match].series}
+            {byId[story.match]?.series ||
+              (story.publisher ? "Read full story ↗" : "Krikbuzz")}
           </p>
         </div>
       </a>
@@ -171,30 +179,49 @@ export function FanZone() {
 }
 
 export default function Home() {
+  const { byId, live, results, schedule, stories, series } = useCricket();
+  const tour = ["rajkot", "cuttack", "pune"].map((id) => byId[id]);
+  const spotlight = Date.now() < +byId.pune.start + 3 * 86400000;
+  const featured = [
+    ...new Set([
+      ...live,
+      ...(spotlight ? [...tour].reverse() : []),
+      ...schedule
+        .filter((g) => g.teams.includes("IND") || g.teams.includes("IND-W"))
+        .slice(0, 2),
+      ...schedule.slice(0, 4),
+      ...results.slice(0, 4),
+    ]),
+  ];
   return (
     <>
       <Scroller
+        key={featured[0]?.id}
         name="Featured Matches"
         icon={<Radio className="accent" size={23} />}
         href="#/scores"
         cards={4}
+        updates
       >
-        {featured.map((id) => (
-          <MatchCard key={id || "demo"} game={byId[id]} />
+        {featured.map((game) => (
+          <MatchCard key={game.id} game={game} />
         ))}
       </Scroller>
       <div className="home-grid">
         <Hero />
-        <section className="panel latest">
+        <section className="panel latest headlines">
           <div className="section-head">
             <h2>Latest News</h2>
             <SeeAll href="#/news" />
           </div>
-          {stories.slice(1, 5).map((s) => (
+          {stories.slice(0, 4).map((s) => (
             <StoryRow key={s.id} story={s} />
           ))}
         </section>
       </div>
+      {spotlight && (
+        <SeriesSpotlight matches={tour} series={byId.pune.series} />
+      )}
       <div className="home-grid more">
         <div className="stack">
           <Scroller name="Match Replays" href="#/scores/results" cards={3}>
@@ -222,7 +249,7 @@ export default function Home() {
               <h2>More Stories</h2>
               <SeeAll href="#/news" />
             </div>
-            {stories.slice(5, 9).map((s) => (
+            {stories.slice(4, 8).map((s) => (
               <StoryRow key={s.id} story={s} full />
             ))}
           </section>
@@ -233,13 +260,13 @@ export default function Home() {
             <div className="section-head">
               <h2>Featured Series</h2>
             </div>
-            {["rajkot", "melbourne", "1543894", "1528710"].map((id) => (
+            {series.slice(0, 6).map((name) => (
               <a
-                key={id}
-                href={"#/series/" + encodeURIComponent(byId[id].series)}
+                key={name}
+                href={"#/series/" + encodeURIComponent(name)}
                 className="series-row"
               >
-                {byId[id].series}
+                {name}
                 <ArrowRight size={16} />
               </a>
             ))}
